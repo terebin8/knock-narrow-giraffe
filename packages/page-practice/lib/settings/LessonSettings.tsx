@@ -14,6 +14,7 @@ import { type Settings, useSettings } from "@keybr/settings";
 import { Tab, TabList } from "@keybr/widget";
 import { type ReactNode } from "react";
 import { useIntl } from "react-intl";
+import { PatternPracticeScreen } from "../diagnostics/PatternPracticeScreen.tsx";
 import { BooksLessonSettings } from "./lesson/BooksLessonSettings.tsx";
 import { CodeLessonSettings } from "./lesson/CodeLessonSettings.tsx";
 import { CustomTextLessonSettings } from "./lesson/CustomTextLessonSettings.tsx";
@@ -23,14 +24,29 @@ import { LessonPreview } from "./lesson/LessonPreview.tsx";
 import { NumbersLessonSettings } from "./lesson/NumbersLessonSettings.tsx";
 import { WordListLessonSettings } from "./lesson/WordListLessonSettings.tsx";
 
-export function LessonSettings(): ReactNode {
+export function LessonSettings({
+  patternPractice,
+  onPatternPracticeChange,
+}: {
+  readonly patternPractice: boolean;
+  readonly onPatternPracticeChange: (enabled: boolean) => void;
+}): ReactNode {
   const { formatMessage } = useIntl();
   const { settings, updateSettings } = useSettings();
   return (
     <>
       <TabList
-        selectedIndex={LessonType.ALL.indexOf(settings.get(lessonProps.type))}
+        selectedIndex={
+          patternPractice
+            ? LessonType.ALL.size
+            : LessonType.ALL.indexOf(settings.get(lessonProps.type))
+        }
         onSelect={(index) => {
+          if (index === LessonType.ALL.size) {
+            onPatternPracticeChange(true);
+            return;
+          }
+          onPatternPracticeChange(false);
           updateSettings(
             settings.set(lessonProps.type, LessonType.ALL.at(index)),
           );
@@ -72,16 +88,26 @@ export function LessonSettings(): ReactNode {
             defaultMessage: "Numbers",
           })}
         />
+        <Tab
+          label={formatMessage({
+            id: "patternPractice.tab",
+            defaultMessage: "Pattern practice",
+          })}
+        />
       </TabList>
-      <LessonLoader>
-        {(lesson) => (
-          <>
-            {tabBody(settings, lesson)}
-            <LessonPreview lesson={lesson} />
-            <DailyGoalSettings />
-          </>
-        )}
-      </LessonLoader>
+      {patternPractice ? (
+        <PatternPracticeScreen />
+      ) : (
+        <LessonLoader>
+          {(lesson) => (
+            <>
+              {tabBody(settings, lesson)}
+              <LessonPreview lesson={lesson} />
+              <DailyGoalSettings />
+            </>
+          )}
+        </LessonLoader>
+      )}
     </>
   );
 }

@@ -5,11 +5,16 @@ import {
   useKeyboard,
 } from "@keybr/keyboard";
 import { schedule } from "@keybr/lang";
-import { GuidedLesson, type Lesson } from "@keybr/lesson";
+import {
+  GuidedLesson,
+  type Lesson,
+  lessonProps,
+  LessonType,
+} from "@keybr/lesson";
 import { LessonLoader } from "@keybr/lesson-loader";
 import { Screen, usePageData } from "@keybr/pages-shared";
 import { type Result, useResults } from "@keybr/result";
-import { useSettings } from "@keybr/settings";
+import { SettingsContext, useSettings } from "@keybr/settings";
 import {
   makeStats,
   TextInput,
@@ -74,12 +79,21 @@ type DataState =
     };
 
 export function PatternPracticeScreen() {
+  const { settings, updateSettings } = useSettings();
+  const guidedSettings = useMemo(
+    () => settings.set(lessonProps.type, LessonType.GUIDED),
+    [settings],
+  );
   return (
-    <KeyboardProvider>
-      <LessonLoader>
-        {(lesson) => <PatternPracticeLoader lesson={lesson} />}
-      </LessonLoader>
-    </KeyboardProvider>
+    <SettingsContext.Provider
+      value={{ settings: guidedSettings, updateSettings }}
+    >
+      <KeyboardProvider>
+        <LessonLoader>
+          {(lesson) => <PatternPracticeLoader lesson={lesson} />}
+        </LessonLoader>
+      </KeyboardProvider>
+    </SettingsContext.Provider>
   );
 }
 
@@ -184,6 +198,12 @@ function PatternPracticeLoader({ lesson }: { readonly lesson: Lesson }) {
           defaultMessage="This experimental session uses local guided history and the current guided lesson’s unlocked keys. Its typing results are not saved and do not change lesson progress."
         />
       </p>
+      <p>
+        <FormattedMessage
+          id="patternPractice.settingsDraft"
+          defaultMessage="Changes in settings apply to this session but are saved only when you select Done."
+        />
+      </p>
       {!isGuided ? (
         <p role="alert">
           <FormattedMessage
@@ -214,10 +234,17 @@ function PatternPracticeLoader({ lesson }: { readonly lesson: Lesson }) {
       )}
       <Button
         label={formatMessage({
-          id: "patternPractice.back",
-          defaultMessage: "Back to error patterns",
+          id: "patternPractice.details",
+          defaultMessage: "View detailed error patterns",
         })}
         onClick={() => setView("patterns")}
+      />
+      <Button
+        label={formatMessage({
+          id: "patternPractice.backToPractice",
+          defaultMessage: "Back to regular practice",
+        })}
+        onClick={() => setView("practice")}
       />
     </Screen>
   );
@@ -283,6 +310,26 @@ export function PatternPracticeBuilder({
     setSelectedIds(new Set(chosen.map(({ id }) => id)));
     setResult(null);
   };
+  const generateSet = (start: boolean) => {
+    if (!valid || selectedPatterns.length === 0) return;
+    const generated = generatePatternPractice({
+      wordList,
+      unlocked,
+      patterns: selectedPatterns.map(({ definition }) => definition),
+      wordCount: numericWordCount,
+      minimumTargetFraction: numericTargetFraction / 100,
+      random: Math.random,
+    });
+    setResult(generated);
+    if (
+      start &&
+      generated.status === "ready" &&
+      generated.unrepresentedPatternIndices.length === 0
+    ) {
+      setSessionKey((key) => key + 1);
+      setTyping(true);
+    }
+  };
 
   if (typing && result?.status === "ready") {
     return (
@@ -323,6 +370,16 @@ export function PatternPracticeBuilder({
         </p>
       ) : (
         <>
+          <div className={styles.controls}>
+            <Button
+              disabled={!valid || selectedPatterns.length === 0}
+              label={formatMessage({
+                id: "patternPractice.startDirect",
+                defaultMessage: "Start pattern practice",
+              })}
+              onClick={() => generateSet(true)}
+            />
+          </div>
           <p>
             <FormattedMessage
               id="patternPractice.order"
@@ -518,21 +575,7 @@ export function PatternPracticeBuilder({
                 id: "patternPractice.generate",
                 defaultMessage: "Generate practice",
               })}
-              onClick={() => {
-                if (!valid || selectedPatterns.length === 0) return;
-                setResult(
-                  generatePatternPractice({
-                    wordList,
-                    unlocked,
-                    patterns: selectedPatterns.map(
-                      ({ definition }) => definition,
-                    ),
-                    wordCount: numericWordCount,
-                    minimumTargetFraction: numericTargetFraction / 100,
-                    random: Math.random,
-                  }),
-                );
-              }}
+              onClick={() => generateSet(false)}
             />
           </div>
           {!valid && (
