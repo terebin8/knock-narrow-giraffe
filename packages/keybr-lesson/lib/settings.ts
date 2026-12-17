@@ -15,6 +15,10 @@ export const lessonProps = {
   guided: {
     naturalWords: booleanProp("lesson.guided.naturalWords", true),
     keyboardOrder: booleanProp("lesson.guided.keyboardOrder", false),
+    collectContextualData: booleanProp(
+      "lesson.guided.collectContextualData",
+      true,
+    ),
     alphabetSize: numberProp("lesson.guided.alphabetSize", 0, {
       min: 0,
       max: 1,
