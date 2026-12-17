@@ -28,6 +28,14 @@ test("render", async () => {
   );
 
   fireEvent.click(
+    await r.findByTitle(
+      "Error diagnostics (leaves the current unfinished lesson).",
+    ),
+  );
+  await r.findByRole("heading", { name: "Error prediction diagnostics" });
+  fireEvent.click(r.getByRole("button", { name: "Back to practice" }));
+
+  fireEvent.click(
     await r.findByTitle("Change lesson settings", { exact: false }),
   );
   fireEvent.click(await r.findByText("Done"));
