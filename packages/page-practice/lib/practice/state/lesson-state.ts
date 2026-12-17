@@ -27,6 +27,7 @@ import {
 import { type IInputEvent } from "@keybr/textinput-events";
 import { type CodePoint } from "@keybr/unicode";
 import {
+  classifyContextualObservations,
   collectContextualObservation,
   type ContextualObservation,
 } from "../contextual-data.ts";
@@ -115,9 +116,13 @@ export class LessonState {
     this.lines = this.textInput.lines;
     this.suffix = this.textInput.remaining.map(({ codePoint }) => codePoint);
     if (this.textInput.completed) {
-      this.#onResult(this.#makeResult(), this.textInput, [
-        ...this.#contextualObservations,
-      ]);
+      this.#onResult(
+        this.#makeResult(),
+        this.textInput,
+        classifyContextualObservations(this.#contextualObservations, {
+          stopOnError: this.textInput.stopOnError,
+        }),
+      );
     }
     return feedback;
   }

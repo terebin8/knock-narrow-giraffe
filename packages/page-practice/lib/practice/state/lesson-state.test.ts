@@ -115,3 +115,37 @@ test("reset discards observations from the abandoned attempt", () => {
   strictEqual(observations.length, characters.length);
   strictEqual(observations[0].actual, String.fromCodePoint(characters[0]));
 });
+
+test("completed guided lessons expose classified errors", () => {
+  class FixedGuidedLesson extends GuidedLesson {
+    override generate() {
+      return "abcd";
+    }
+  }
+  const settings = new Settings();
+  const lesson = new FixedGuidedLesson(
+    settings,
+    loadKeyboard(Layout.EN_US),
+    new FakePhoneticModel(),
+    [],
+  );
+  let observations: readonly ContextualObservation[] = [];
+  const state = new LessonState(
+    new Progress(settings, lesson),
+    (_result, _input, recorded) => {
+      observations = recorded;
+    },
+  );
+  for (const [index, character] of [..."xbcd"].entries()) {
+    state.onInput({
+      type: "input",
+      inputType: "appendChar",
+      codePoint: character.codePointAt(0)!,
+      timeStamp: (index + 1) * 100,
+      timeToType: 100,
+    });
+  }
+  strictEqual(observations[0].errorType, "substitution");
+  strictEqual(observations[0].actual, "x");
+  strictEqual(observations[0].intended, "a");
+});

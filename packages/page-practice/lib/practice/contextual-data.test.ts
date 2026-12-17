@@ -2,7 +2,10 @@ import { deepStrictEqual, strictEqual } from "node:assert";
 import { test } from "node:test";
 import { TextInput, textInputSettings } from "@keybr/textinput";
 import { type IInputEvent } from "@keybr/textinput-events";
-import { collectContextualObservation } from "./contextual-data.ts";
+import {
+  classifyContextualObservations,
+  collectContextualObservation,
+} from "./contextual-data.ts";
 
 function observe(
   input: TextInput,
@@ -128,4 +131,97 @@ test("preserves transposed and duplicated input sequences for later alignment", 
   strictEqual(duplicate.intended, "b");
   strictEqual(duplicate.previous, "a");
   strictEqual(duplicate.errorType, "other");
+});
+
+test("classifies corrected substitutions without guessing possible transpositions", () => {
+  const input = new TextInput("abc", textInputSettings);
+  const observations = [
+    observe(input, "appendChar", "x"),
+    observe(input, "appendChar", "a"),
+    observe(input, "appendChar", "c"),
+    observe(input, "appendChar", "b"),
+  ];
+  const classified = classifyContextualObservations(observations, {
+    stopOnError: input.stopOnError,
+  });
+  strictEqual(classified[0].errorType, "substitution");
+  strictEqual(classified[2].errorType, "other");
+  strictEqual(observations[0].errorType, "other");
+});
+
+test("classifies an explicitly corrected duplication and a skipped word", () => {
+  const input = new TextInput("abc def", {
+    ...textInputSettings,
+    stopOnError: false,
+    forgiveErrors: false,
+    spaceSkipsWords: true,
+  });
+  const observations = [
+    observe(input, "appendChar", "a"),
+    observe(input, "appendChar", "a"),
+    observe(input, "clearChar"),
+    observe(input, "appendChar", "b"),
+    observe(input, "appendChar", " "),
+  ];
+  const classified = classifyContextualObservations(observations, {
+    stopOnError: input.stopOnError,
+  });
+  strictEqual(classified[1].errorType, "duplication");
+  strictEqual(classified[4].errorType, "omission");
+});
+
+test("classifies an explicitly corrected adjacent transposition", () => {
+  const input = new TextInput("abcd", {
+    ...textInputSettings,
+    stopOnError: false,
+    forgiveErrors: false,
+  });
+  const observations = [
+    observe(input, "appendChar", "b"),
+    observe(input, "appendChar", "a"),
+    observe(input, "clearChar"),
+    observe(input, "clearChar"),
+    observe(input, "appendChar", "a"),
+    observe(input, "appendChar", "b"),
+  ];
+  strictEqual(
+    classifyContextualObservations(observations, { stopOnError: false })[0]
+      .errorType,
+    "transposition",
+  );
+  strictEqual(
+    classifyContextualObservations(observations.slice(0, 5), {
+      stopOnError: false,
+    })[0].errorType,
+    "other",
+  );
+});
+
+test("classifies state-machine recoveries for omissions and substitutions", () => {
+  for (const [typed, expected] of [
+    ["bcd", "omission"],
+    ["xbcd", "substitution"],
+  ] as const) {
+    const input = new TextInput("abcd", textInputSettings);
+    const observations = [...typed].map((character) =>
+      observe(input, "appendChar", character),
+    );
+    strictEqual(
+      classifyContextualObservations(observations, {
+        stopOnError: input.stopOnError,
+      })[0].errorType,
+      expected,
+    );
+  }
+});
+
+test("classifies skipping the last character using a line break", () => {
+  const input = new TextInput("ab", textInputSettings);
+  observe(input, "appendChar", "a");
+  const skipped = observe(input, "appendLineBreak");
+  strictEqual(
+    classifyContextualObservations([skipped], { stopOnError: true })[0]
+      .errorType,
+    "omission",
+  );
 });
