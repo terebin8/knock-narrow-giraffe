@@ -281,9 +281,11 @@ test("reports when a selected pattern cannot match the available unlocked dictio
   r.unmount();
 });
 
-test("explains that practice requires Guided lessons", async () => {
+test("uses guided keys without changing the selected regular lesson type", async () => {
   PhoneticModelLoader.loader = FakePhoneticModel.loader;
   const settings = new Settings().set(lessonProps.type, LessonType.CODE);
+  const storage = new ContextualDataStorage("anonymous");
+  await storage.clear();
   let view = "";
   const r = render(
     <FakeIntlProvider>
@@ -304,8 +306,48 @@ test("explains that practice requires Guided lessons", async () => {
       </FakeSettingsContext>
     </FakeIntlProvider>,
   );
-  await r.findByText(/available when the current lesson type is Guided/);
-  fireEvent.click(r.getByRole("button", { name: "Back to error patterns" }));
+  await r.findByText(/No error patterns are available/);
+  strictEqual(settings.get(lessonProps.type), LessonType.CODE);
+  fireEvent.click(
+    r.getByRole("button", { name: "View detailed error patterns" }),
+  );
   strictEqual(view, "patterns");
   r.unmount();
+  await storage.clear();
+});
+
+test("starts directly after selecting a supported pattern", () => {
+  const r = renderBuilder();
+  fireEvent.click(r.getByRole("button", { name: "Start pattern practice" }));
+  r.getByRole("heading", { name: "Type the generated words" });
+  fireEvent.click(r.getByRole("button", { name: "Return to generated set" }));
+  r.getByRole("button", { name: "Start typing this set" });
+});
+
+test("shows warnings before starting when a selected pattern is unavailable", () => {
+  const r = render(
+    <FakeIntlProvider>
+      <FakeSettingsContext>
+        <KeyboardProvider>
+          <PatternPracticeBuilder
+            patterns={patterns}
+            wordList={["la", "as"]}
+            unlocked={new Set([..."als"].map((char) => char.codePointAt(0)!))}
+          />
+        </KeyboardProvider>
+      </FakeSettingsContext>
+    </FakeIntlProvider>,
+  );
+  fireEvent.click(r.getByLabelText(/Show patterns with insufficient data/));
+  fireEvent.click(r.getByRole("button", { name: "Select all shown" }));
+  fireEvent.change(r.getByLabelText("Words (1–100)"), {
+    target: { value: "1" },
+  });
+  fireEvent.click(r.getByRole("button", { name: "Start pattern practice" }));
+  r.getByText(/selected pattern\(s\) are not represented in this set/);
+  strictEqual(
+    r.queryByRole("heading", { name: "Type the generated words" }),
+    null,
+  );
+  r.getByRole("button", { name: "Start typing this set" });
 });

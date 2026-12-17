@@ -132,10 +132,18 @@ words, every word is a target. Results identify
 matching patterns and code-point positions, as well as unavailable or
 unrepresented patterns. If no eligible or matching dictionary words exist, it
 returns an explicit unavailable result rather than an unrelated lesson.
-The pattern-practice screen lets users select patterns, preview generated
-words, and type continuously generated sets in a separate experimental
-session. Within each data-sufficiency group the list is ordered by observed
-error rate; insufficient-data candidates are hidden unless requested. Selection shortcuts apply to the
+The **Pattern practice** tab under practice settings opens pattern selection
+directly. It uses guided lesson keys even if another regular lesson type is
+selected, without changing that selection. Pending settings changes are used
+for the session but are saved only with **Done**. Users can start directly or
+preview generated words; if a selected pattern is not represented, the preview
+is shown first so the user can review the warning. The detailed pattern
+browser remains available from the practice screen.
+
+The separate experimental session continuously generates word sets.
+Within each data-sufficiency group the list is ordered by observed
+error rate; insufficient-data candidates are hidden unless requested.
+Selection shortcuts apply to the
 visible list, except that exploratory-only selection excludes insufficient
 candidates. A session shows last-set accuracy and speed, plus each selected
 pattern's first and most recent set containing observations. These per-position

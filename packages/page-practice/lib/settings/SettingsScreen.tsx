@@ -48,6 +48,7 @@ export function SettingsScreen() {
 function Content({ onSubmit }: { readonly onSubmit: () => void }) {
   const { formatMessage } = useIntl();
   const { settings, updateSettings } = useSettings();
+  const [patternPractice, setPatternPractice] = useState(false);
   return (
     <Screen>
       <ExplainerBoundary>
@@ -56,31 +57,38 @@ function Content({ onSubmit }: { readonly onSubmit: () => void }) {
         <Header level={1}>
           <FormattedMessage id="t_Lessons" defaultMessage="Lessons" />
         </Header>
-        <LessonSettings />
+        <LessonSettings
+          patternPractice={patternPractice}
+          onPatternPracticeChange={setPatternPractice}
+        />
 
-        <Spacer size={5} />
+        {!patternPractice && (
+          <>
+            <Spacer size={5} />
 
-        <Header level={1}>
-          <FormattedMessage id="t_Typing" defaultMessage="Typing" />
-        </Header>
-        <TypingSettings />
+            <Header level={1}>
+              <FormattedMessage id="t_Typing" defaultMessage="Typing" />
+            </Header>
+            <TypingSettings />
 
-        <Spacer size={5} />
+            <Spacer size={5} />
 
-        <Header level={1}>
-          <FormattedMessage id="t_Keyboard" defaultMessage="Keyboard" />
-        </Header>
-        <KeyboardSettings />
+            <Header level={1}>
+              <FormattedMessage id="t_Keyboard" defaultMessage="Keyboard" />
+            </Header>
+            <KeyboardSettings />
 
-        <Spacer size={5} />
+            <Spacer size={5} />
 
-        <Header level={1}>
-          <FormattedMessage
-            id="t_Miscellaneous"
-            defaultMessage="Miscellaneous"
-          />
-        </Header>
-        <MiscSettings />
+            <Header level={1}>
+              <FormattedMessage
+                id="t_Miscellaneous"
+                defaultMessage="Miscellaneous"
+              />
+            </Header>
+            <MiscSettings />
+          </>
+        )}
 
         <div className={styles.footer}>
           <FieldList>
