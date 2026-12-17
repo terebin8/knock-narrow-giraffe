@@ -29,3 +29,16 @@ Future work must add private authenticated synchronization and expand
 classification before contextual collection can be considered complete.
 Error Training does not yet exist; when added, it needs its own default-on
 collection setting and a separate source tag, without affecting guided progress.
+
+## Initial character baseline
+
+The practice package exposes a pure character-error baseline over loaded
+observations. It resolves accepted input steps into character-position samples,
+counts each `(session, text position)` once, and uses the user's global
+character error rate as a smoothed prior for per-character rates. Unseen
+characters inherit that prior with zero confidence. By default, only guided
+observations are included; callers must opt in to other sources explicitly.
+
+Word risk combines character marginals as `1 - product(1 - p)`, an independence
+approximation. Contextual features, pattern discovery, prediction evaluation,
+and UI integration have not been implemented yet.
