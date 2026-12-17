@@ -17,9 +17,6 @@ for (const path of [
 const ENV = {};
 
 for (const key of [
-  "GOOGLE_TAG_MANAGER_ID",
-  "CLOUDFLARE_ANALYTICS_ID",
-  "COOKIEBOT_CLIENT_ID",
   "PADDLE_TOKEN",
   "PADDLE_PRICE_ID",
 ]) {

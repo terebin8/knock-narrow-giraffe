@@ -3,7 +3,7 @@ import { FakeIntlProvider, PreferredLocaleContext } from "@keybr/intl";
 import { PageDataContext } from "@keybr/pages-shared";
 import { render } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { isNotNull } from "rich-assert";
+import { equal, isNotNull } from "rich-assert";
 import { SubMenu } from "./SubMenu.tsx";
 
 test("render", () => {
@@ -34,6 +34,7 @@ test("render", () => {
 
   isNotNull(r.queryByText("Polski"));
   isNotNull(r.queryByText("English"));
+  equal(r.queryByText("Remove Ads"), null);
 
   r.unmount();
 });

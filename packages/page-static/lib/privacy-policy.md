@@ -8,6 +8,8 @@ Your privacy is critically important to us. At _keybr.com_ we have a few fundame
 
 Below is our privacy policy which incorporates these goals:
 
+The application does not include advertising or site analytics scripts.
+
 ## Website Visitors
 
 Like most website operators, _keybr.com_ collects non–personally–identifying information of the sort that web browsers and servers typically make available, such as the browser type, language preference, referring site, and the date and time of each visitor request. _keybr.com_’s purpose in collecting non–personally identifying information is to better understand how _keybr.com_’s visitors use its website. From time to time, _keybr.com_ may release non–personally–identifying information in the aggregate, e.g., by publishing a report on trends in the usage of its website.

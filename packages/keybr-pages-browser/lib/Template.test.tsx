@@ -3,7 +3,7 @@ import { FakeIntlProvider } from "@keybr/intl";
 import { PageDataContext } from "@keybr/pages-shared";
 import { render } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { isNotNull } from "rich-assert";
+import { equal, isNotNull } from "rich-assert";
 import { Template } from "./Template.tsx";
 
 test("render", () => {
@@ -32,6 +32,13 @@ test("render", () => {
   );
 
   isNotNull(r.queryByText("hello"));
+  equal(r.container.querySelectorAll("main").length, 1);
+  equal(
+    r.container.querySelector("main")?.parentElement?.children.length,
+    process.env.NODE_ENV === "production" ? 2 : 3,
+  );
+  equal(r.container.querySelectorAll('[id^="keybr_"]').length, 0);
+  equal(r.queryByText("Remove Ads"), null);
 
   r.unmount();
 });
@@ -63,6 +70,13 @@ test("render alt", () => {
   );
 
   isNotNull(r.queryByText("hello"));
+  equal(r.container.querySelectorAll("main").length, 1);
+  equal(
+    r.container.querySelector("main")?.parentElement?.children.length,
+    process.env.NODE_ENV === "production" ? 2 : 3,
+  );
+  equal(r.container.querySelectorAll('[id^="keybr_"]').length, 0);
+  equal(r.queryByText("Remove Ads"), null);
 
   r.unmount();
 });

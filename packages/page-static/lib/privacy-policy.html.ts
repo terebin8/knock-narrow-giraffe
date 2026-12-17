@@ -7,6 +7,7 @@ export default `
 <li>We don’t store personal information on our servers unless required for the on–going operation of one of our services.</li>
 </ul>
 <p>Below is our privacy policy which incorporates these goals:</p>
+<p>The application does not include advertising or site analytics scripts.</p>
 <h2>Website Visitors</h2>
 <p>Like most website operators, <em>keybr.com</em> collects non–personally–identifying information of the sort that web browsers and servers typically make available, such as the browser type, language preference, referring site, and the date and time of each visitor request. <em>keybr.com</em>’s purpose in collecting non–personally identifying information is to better understand how <em>keybr.com</em>’s visitors use its website. From time to time, <em>keybr.com</em> may release non–personally–identifying information in the aggregate, e.g., by publishing a report on trends in the usage of its website.</p>
 <p><em>keybr.com</em> also collects potentially personally–identifying information like Internet Protocol (IP) addresses. <em>keybr.com</em> does not use such information to identify its visitors, however, and does not disclose such information, other than under the same circumstances that it uses and discloses personally–identifying information, as described below.</p>

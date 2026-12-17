@@ -40,8 +40,11 @@ test("render", () => {
     "data-color": "system",
     "data-font": "open-sans",
   });
-  isTrue(html.includes("google"));
-  isTrue(html.includes("cloudflare"));
+  isFalse(html.includes("googletagmanager"));
+  isFalse(html.includes("cloudflareinsights"));
+  isFalse(html.includes("freestar"));
+  isFalse(html.includes("/assets/ads.js"));
+  isTrue(html.includes("/assets/browser.js"));
   equal($("nav").length, 0);
 });
 
@@ -78,8 +81,11 @@ test("render alt", () => {
     "data-color": "system",
     "data-font": "open-sans",
   });
-  isFalse(html.includes("google"));
-  isFalse(html.includes("cloudflare"));
+  isFalse(html.includes("googletagmanager"));
+  isFalse(html.includes("cloudflareinsights"));
+  isFalse(html.includes("freestar"));
+  isFalse(html.includes("/assets/ads.js"));
+  isTrue(html.includes("/assets/browser.js"));
   equal($("nav").length, 0);
 });
 
