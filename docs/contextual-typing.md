@@ -64,8 +64,8 @@ words. It reports character
 and word log loss, Brier score, precision and recall at a 0.5 threshold,
 calibration bins, and error classification counts. Synthetic tests exercise the
 comparison, but no real-history improvement has been established. The baseline
-remains the preferred model pending sufficient held-out real data. Pattern
-discovery and prediction-based practice have not been implemented yet.
+remains the preferred model pending sufficient held-out real data.
+Prediction-based practice has not been implemented yet.
 
 The practice toolbar's Error diagnostics button opens a local-only comparison
 for the current account, language, and keyboard layout. Navigating away from
@@ -84,3 +84,27 @@ error words; it does not identify a causal explanation, and the independence
 approximation and small or correlated samples remain important limitations.
 Character average precision evaluates ranking without the 50% threshold,
 grouping tied predictions; the held-out error rate is its no-skill reference.
+
+## Initial pattern discovery
+
+The practice package exposes a pure local API that discovers candidates from
+resolved character outcomes, not individual keystrokes. It considers the
+intended character at the beginning, middle, or end of a word and the
+immediately preceding or following character. Definitions are structured and
+can be matched against unseen words using Unicode code-point positions.
+
+Each candidate is compared with other contexts for the same intended character,
+excluding its own occurrences. It reports raw rates, their difference in
+percentage points, distinct session counts, up to five example words, and the
+latest completion timestamp of a matching session. Candidates with no
+comparison group are retained as insufficient; candidates with a non-positive
+observed difference are omitted. Sources default to guided lessons, with
+optional language and layout filters.
+
+Ranking discounts sparse match and comparison groups and few distinct sessions.
+The `insufficient`/`exploratory` label is a sample-size heuristic, **not** a
+confidence interval or significance test. Discovery checks many overlapping,
+correlated patterns and uses the same data to find and rank them, so even
+exploratory candidates can be false positives. They should not be presented as
+established without independent validation. No UI, selected-pattern practice,
+or real-history assessment is included in this increment.
