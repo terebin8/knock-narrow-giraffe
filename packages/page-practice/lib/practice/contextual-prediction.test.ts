@@ -214,6 +214,112 @@ test("excludes incomplete words from word metrics but retains character samples"
     ...session(2, "cd", null).slice(0, 1),
   ]);
   strictEqual(result.baseline.character.count, 1);
+  strictEqual(result.baseline.character.averagePrecision, null);
   strictEqual(result.baseline.word.count, 0);
   strictEqual(result.baseline.word.logLoss, null);
+  strictEqual(result.wordComparison.excludedIncompleteWords, 1);
+  strictEqual(result.wordComparison.all.logLossDifference, null);
+  strictEqual(result.wordComparison.withErrors.baselineMeanProbability, null);
+});
+
+test("ranking precision handles tied probabilities without depending on sample order", () => {
+  const first = session(2, "aa", 0);
+  const second = session(3, "aa", 1);
+  const result = evaluateTemporalPredictions(
+    [...session(1, "aa", null), ...first, ...second],
+    { trainingFraction: 1 / 3 },
+  );
+  strictEqual(result.baseline.character.averagePrecision, 0.5);
+  strictEqual(result.contextual.character.averagePrecision, 0.5);
+});
+
+test("compares the same held-out words by outcome and reports score contributions", () => {
+  const data = [
+    ...session(1, "ab", 0),
+    ...session(2, "ab", 1),
+    ...session(3, "cb", null),
+    ...session(4, "cb", null),
+    ...session(5, "ab", 0),
+    ...session(6, "cb", null),
+    ...session(7, "ab", 1),
+    ...session(8, "cb", null),
+    ...session(9, "ab", 0),
+    ...session(10, "cb", null),
+  ];
+  const result = evaluateTemporalPredictions(data);
+  const { all, withErrors, withoutErrors } = result.wordComparison;
+  strictEqual(all.count, 2);
+  strictEqual(withErrors.count, 1);
+  strictEqual(withoutErrors.count, 1);
+  strictEqual(result.wordComparison.multipleErrorWords, 0);
+  strictEqual(result.wordComparison.excludedIncompleteWords, 0);
+  ok(
+    Math.abs(
+      all.logLossDifference! -
+        (result.contextual.word.logLoss! - result.baseline.word.logLoss!),
+    ) < 1e-12,
+  );
+  ok(
+    Math.abs(
+      all.logLossDifference! -
+        (withErrors.logLossDifference! + withoutErrors.logLossDifference!) / 2,
+    ) < 1e-12,
+  );
+  ok(withErrors.baselineMeanProbability! > 0);
+  ok(withoutErrors.contextualMeanProbability! < 1);
+  const model = createContextualErrorModel(
+    data.filter((item) => Number(item.sessionId) <= 8),
+  );
+  const baselineErrorRisk = predictWordError(
+    "ab",
+    model.baseline,
+  ).errorProbability;
+  const contextualErrorRisk = predictContextualWordError(
+    "ab",
+    model,
+  ).errorProbability;
+  const baselineCorrectRisk = predictWordError(
+    "cb",
+    model.baseline,
+  ).errorProbability;
+  const contextualCorrectRisk = predictContextualWordError(
+    "cb",
+    model,
+  ).errorProbability;
+  strictEqual(withErrors.baselineMeanProbability, baselineErrorRisk);
+  strictEqual(withoutErrors.contextualMeanProbability, contextualCorrectRisk);
+  ok(
+    Math.abs(
+      withErrors.logLossDifference! -
+        (Math.log(baselineErrorRisk) - Math.log(contextualErrorRisk)),
+    ) < 1e-12,
+  );
+  ok(
+    Math.abs(
+      withoutErrors.logLossDifference! -
+        (Math.log(1 - baselineCorrectRisk) -
+          Math.log(1 - contextualCorrectRisk)),
+    ) < 1e-12,
+  );
+});
+
+test("counts multiple error positions as one word", () => {
+  const testSession = session(2, "ab", 0);
+  const secondError = {
+    ...testSession[testSession.length - 1],
+    actual: "x",
+    errorType: "substitution" as const,
+    feedback: Feedback.Failed,
+    nextTextPosition: 1,
+    acceptedSteps: [],
+  };
+  testSession.splice(testSession.length - 1, 0, secondError);
+  const result = evaluateTemporalPredictions([
+    ...session(1, "ab", null),
+    ...testSession,
+  ]);
+  strictEqual(result.wordComparison.all.count, 1);
+  strictEqual(result.wordComparison.withErrors.count, 1);
+  strictEqual(result.wordComparison.multipleErrorWords, 1);
+  strictEqual(result.wordComparison.withoutErrors.logLossDifference, null);
 });

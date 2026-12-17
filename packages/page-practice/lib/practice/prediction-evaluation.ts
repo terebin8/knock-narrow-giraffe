@@ -11,6 +11,24 @@ import {
 } from "./error-prediction.ts";
 
 type BinaryPrediction = { probability: number; error: boolean };
+type WordSample = BinaryPrediction & {
+  readonly errors: number;
+};
+
+export type WordRiskGroup = {
+  readonly count: number;
+  readonly baselineMeanProbability: number | null;
+  readonly contextualMeanProbability: number | null;
+  readonly logLossDifference: number | null;
+};
+
+export type WordRiskComparison = {
+  readonly all: WordRiskGroup;
+  readonly withErrors: WordRiskGroup;
+  readonly withoutErrors: WordRiskGroup;
+  readonly multipleErrorWords: number;
+  readonly excludedIncompleteWords: number;
+};
 
 export type PredictionMetrics = {
   readonly count: number;
@@ -18,6 +36,7 @@ export type PredictionMetrics = {
   readonly brierScore: number | null;
   readonly precision: number | null;
   readonly recall: number | null;
+  readonly averagePrecision: number | null;
   readonly calibration: readonly {
     readonly count: number;
     readonly meanPrediction: number | null;
@@ -52,6 +71,7 @@ export function evaluateTemporalPredictions(
   readonly testSessions: number;
   readonly baseline: ModelEvaluation;
   readonly contextual: ModelEvaluation;
+  readonly wordComparison: WordRiskComparison;
 } {
   if (
     !Number.isFinite(trainingFraction) ||
@@ -112,14 +132,21 @@ export function evaluateTemporalPredictions(
   const outcomes = resolveCharacterOutcomes(
     testing.flatMap(({ data }) => data),
   );
+  const baseline = evaluate(outcomes, (word) =>
+    predictWordError(word, model.baseline),
+  );
+  const contextual = evaluate(outcomes, (word) =>
+    predictContextualWordError(word, model),
+  );
   return {
     trainingSessions: training.length,
     testSessions: testing.length,
-    baseline: evaluate(outcomes, (word) =>
-      predictWordError(word, model.baseline),
-    ),
-    contextual: evaluate(outcomes, (word) =>
-      predictContextualWordError(word, model),
+    baseline: baseline.metrics,
+    contextual: contextual.metrics,
+    wordComparison: compareWordRisk(
+      baseline.words,
+      contextual.words,
+      baseline.excludedIncompleteWords,
     ),
   };
 }
@@ -127,9 +154,13 @@ export function evaluateTemporalPredictions(
 function evaluate(
   outcomes: readonly CharacterOutcome[],
   predict: (word: string) => WordPrediction,
-): ModelEvaluation {
+): {
+  metrics: ModelEvaluation;
+  words: WordSample[];
+  excludedIncompleteWords: number;
+} {
   const characters: BinaryPrediction[] = [];
-  const words: BinaryPrediction[] = [];
+  const words: WordSample[] = [];
   const wordGroups = new Map<string, CharacterOutcome[]>();
   const predictions = new Map<string, WordPrediction>();
   const predictOnce = (word: string): WordPrediction => {
@@ -141,6 +172,7 @@ function evaluate(
   };
   let classified = 0;
   let correctlyClassified = 0;
+  let excludedIncompleteWords = 0;
   for (const outcome of outcomes) {
     if (outcome.word == null || outcome.position == null) continue;
     const prediction = predictOnce(outcome.word).characters[outcome.position];
@@ -168,22 +200,75 @@ function evaluate(
     if (
       group.length !== length ||
       new Set(group.map(({ position }) => position)).size !== length
-    )
+    ) {
+      excludedIncompleteWords++;
       continue;
+    }
+    const errors = group.filter(({ errorType }) => errorType != null).length;
     words.push({
       probability: predictOnce(word).errorProbability,
-      error: group.some(({ errorType }) => errorType != null),
+      error: errors > 0,
+      errors,
     });
   }
   return {
-    character: metrics(characters),
-    word: metrics(words),
-    errorClassification: { correct: correctlyClassified, total: classified },
+    metrics: {
+      character: metrics(characters),
+      word: metrics(words),
+      errorClassification: { correct: correctlyClassified, total: classified },
+    },
+    words,
+    excludedIncompleteWords,
   };
 }
 
+function compareWordRisk(
+  baseline: readonly WordSample[],
+  contextual: readonly WordSample[],
+  excludedIncompleteWords: number,
+): WordRiskComparison {
+  if (
+    baseline.length !== contextual.length ||
+    baseline.some((sample, i) => sample.errors !== contextual[i].errors)
+  ) {
+    throw new Error("Word evaluation samples do not match");
+  }
+  const summarize = (hasError: boolean | null): WordRiskGroup => {
+    let count = 0;
+    let baselineSum = 0;
+    let contextualSum = 0;
+    let difference = 0;
+    for (let i = 0; i < baseline.length; i++) {
+      const sample = baseline[i];
+      if (hasError != null && sample.error !== hasError) continue;
+      count++;
+      baselineSum += sample.probability;
+      contextualSum += contextual[i].probability;
+      difference += logLoss(contextual[i]) - logLoss(sample);
+    }
+    return {
+      count,
+      baselineMeanProbability: count ? baselineSum / count : null,
+      contextualMeanProbability: count ? contextualSum / count : null,
+      logLossDifference: count ? difference / count : null,
+    };
+  };
+  return {
+    all: summarize(null),
+    withErrors: summarize(true),
+    withoutErrors: summarize(false),
+    multipleErrorWords: baseline.filter(({ errors }) => errors > 1).length,
+    excludedIncompleteWords,
+  };
+}
+
+function logLoss({ probability, error }: BinaryPrediction): number {
+  const bounded = Math.max(1e-15, Math.min(1 - 1e-15, probability));
+  return error ? -Math.log(bounded) : -Math.log(1 - bounded);
+}
+
 function metrics(samples: readonly BinaryPrediction[]): PredictionMetrics {
-  let logLoss = 0;
+  let totalLogLoss = 0;
   let brierScore = 0;
   let truePositive = 0;
   let predictedPositive = 0;
@@ -194,8 +279,7 @@ function metrics(samples: readonly BinaryPrediction[]): PredictionMetrics {
     errors: 0,
   }));
   for (const { probability, error } of samples) {
-    const bounded = Math.max(1e-15, Math.min(1 - 1e-15, probability));
-    logLoss -= error ? Math.log(bounded) : Math.log(1 - bounded);
+    totalLogLoss += logLoss({ probability, error });
     brierScore += (probability - Number(error)) ** 2;
     predictedPositive += Number(probability >= 0.5);
     actualPositive += Number(error);
@@ -207,14 +291,40 @@ function metrics(samples: readonly BinaryPrediction[]): PredictionMetrics {
   }
   return {
     count: samples.length,
-    logLoss: samples.length ? logLoss / samples.length : null,
+    logLoss: samples.length ? totalLogLoss / samples.length : null,
     brierScore: samples.length ? brierScore / samples.length : null,
     precision: predictedPositive ? truePositive / predictedPositive : null,
     recall: actualPositive ? truePositive / actualPositive : null,
+    averagePrecision: averagePrecision(samples, actualPositive),
     calibration: bins.map(({ count, probability, errors }) => ({
       count,
       meanPrediction: count ? probability / count : null,
       observedRate: count ? errors / count : null,
     })),
   };
+}
+
+function averagePrecision(
+  samples: readonly BinaryPrediction[],
+  positives: number,
+): number | null {
+  if (!positives) return null;
+  const sorted = [...samples].sort((a, b) => b.probability - a.probability);
+  let truePositive = 0;
+  let score = 0;
+  for (let i = 0; i < sorted.length;) {
+    let end = i;
+    let groupPositive = 0;
+    while (
+      end < sorted.length &&
+      sorted[end].probability === sorted[i].probability
+    ) {
+      groupPositive += Number(sorted[end].error);
+      end++;
+    }
+    truePositive += groupPositive;
+    score += (groupPositive / positives) * (truePositive / end);
+    i = end;
+  }
+  return score;
 }
