@@ -161,6 +161,12 @@ test("compares held-out local data and shows sample and calibration counts", asy
       expected.contextual.character.logLoss!.toFixed(3),
     );
     r.getByRole("heading", { name: "Character calibration" });
+    r.getByRole("heading", { name: "Held-out word risk comparison" });
+    const errorRow = r.getByRole("row", { name: /Words with errors/ });
+    strictEqual(within(errorRow).getAllByRole("cell")[0].textContent, "1");
+    r.getByText(
+      "Words with multiple error positions: 0. Partially observed words excluded: 0.",
+    );
     r.getByText(/differences alone do not prove improvement/);
     r.unmount();
   } finally {

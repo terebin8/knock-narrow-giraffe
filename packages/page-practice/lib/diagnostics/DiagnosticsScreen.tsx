@@ -12,6 +12,7 @@ import {
   evaluateTemporalPredictions,
   type ModelEvaluation,
   type PredictionMetrics,
+  type WordRiskComparison,
 } from "../practice/prediction-evaluation.ts";
 import { views } from "../views.tsx";
 import * as styles from "./DiagnosticsScreen.module.less";
@@ -182,6 +183,13 @@ function EvaluationResults({
           defaultMessage="Probabilities are shown as decimals. Word scores use an independence approximation. Precision and recall use a 50% threshold; not available means the denominator was zero. Both models use the same baseline error-type predictions, including ambiguous errors."
         />
       </p>
+      <p>
+        <FormattedMessage
+          id="diagnostics.averagePrecisionHelp"
+          defaultMessage="Average precision measures how well error positions rank above correct positions without a fixed threshold. Higher is better; the observed error rate is the no-skill reference."
+        />
+      </p>
+      <WordComparison comparison={evaluation.wordComparison} />
       <CalibrationTable
         baseline={baseline.character}
         contextual={contextual.character}
@@ -190,6 +198,140 @@ function EvaluationResults({
         <FormattedMessage
           id="diagnostics.calibrationHelp"
           defaultMessage="Calibration compares average predicted character error probability with the observed error rate in each prediction range. Probabilities are shown as decimals; empty ranges are omitted."
+        />
+      </p>
+    </>
+  );
+}
+
+function WordComparison({
+  comparison,
+}: {
+  readonly comparison: WordRiskComparison;
+}) {
+  const rows = [
+    {
+      label: (
+        <FormattedMessage
+          id="diagnostics.wordGroupAll"
+          defaultMessage="All complete words"
+        />
+      ),
+      group: comparison.all,
+    },
+    {
+      label: (
+        <FormattedMessage
+          id="diagnostics.wordGroupErrors"
+          defaultMessage="Words with errors"
+        />
+      ),
+      group: comparison.withErrors,
+    },
+    {
+      label: (
+        <FormattedMessage
+          id="diagnostics.wordGroupCorrect"
+          defaultMessage="Words without errors"
+        />
+      ),
+      group: comparison.withoutErrors,
+    },
+  ];
+  return (
+    <>
+      <Header level={2}>
+        <FormattedMessage
+          id="diagnostics.wordComparison"
+          defaultMessage="Held-out word risk comparison"
+        />
+      </Header>
+      <p>
+        <FormattedMessage
+          id="diagnostics.wordComparisonCounts"
+          defaultMessage="Words with multiple error positions: {multiple}. Partially observed words excluded: {excluded}."
+          values={{
+            multiple: comparison.multipleErrorWords,
+            excluded: comparison.excludedIncompleteWords,
+          }}
+        />
+      </p>
+      <p>
+        <FormattedMessage
+          id="diagnostics.observedWordRate"
+          defaultMessage="Observed fraction of complete words with errors: {rate}."
+          values={{
+            rate: (
+              <Metric
+                value={
+                  comparison.all.count
+                    ? comparison.withErrors.count / comparison.all.count
+                    : null
+                }
+              />
+            ),
+          }}
+        />
+      </p>
+      <div className={styles.tableContainer}>
+        <table className={styles.table}>
+          <thead>
+            <tr>
+              <th scope="col">
+                <FormattedMessage
+                  id="diagnostics.wordGroup"
+                  defaultMessage="Word group"
+                />
+              </th>
+              <th scope="col">
+                <FormattedMessage
+                  id="diagnostics.wordCount"
+                  defaultMessage="Words"
+                />
+              </th>
+              <th scope="col">
+                <FormattedMessage
+                  id="diagnostics.wordBaselineRisk"
+                  defaultMessage="Baseline mean risk"
+                />
+              </th>
+              <th scope="col">
+                <FormattedMessage
+                  id="diagnostics.wordContextualRisk"
+                  defaultMessage="Contextual mean risk"
+                />
+              </th>
+              <th scope="col">
+                <FormattedMessage
+                  id="diagnostics.wordLossDifference"
+                  defaultMessage="Log loss difference"
+                />
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ label, group }, index) => (
+              <tr key={index}>
+                <th scope="row">{label}</th>
+                <td>{group.count}</td>
+                <td>
+                  <Metric value={group.baselineMeanProbability} />
+                </td>
+                <td>
+                  <Metric value={group.contextualMeanProbability} />
+                </td>
+                <td>
+                  <Metric value={group.logLossDifference} digits={5} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <FormattedMessage
+          id="diagnostics.wordComparisonHelp"
+          defaultMessage="The same held-out words are compared in both models. Log loss difference is contextual minus baseline: negative favors contextual. Compare mean risk with the observed fraction of words with errors. Error positions in the same word may be dependent; small groups are inconclusive."
         />
       </p>
     </>
@@ -258,6 +400,17 @@ function MetricsTable({
       ),
       baseline: baseline.character.precision,
       contextual: contextual.character.precision,
+    },
+    {
+      id: "averagePrecision",
+      label: (
+        <FormattedMessage
+          id="diagnostics.averagePrecision"
+          defaultMessage="Character average precision (ranking)"
+        />
+      ),
+      baseline: baseline.character.averagePrecision,
+      contextual: contextual.character.averagePrecision,
     },
     {
       id: "recall",
@@ -330,7 +483,13 @@ function accuracy(evaluation: ModelEvaluation): number | null {
   return total ? correct / total : null;
 }
 
-function Metric({ value }: { readonly value: number | null }) {
+function Metric({
+  value,
+  digits = 3,
+}: {
+  readonly value: number | null;
+  readonly digits?: number;
+}) {
   return value == null ? (
     <FormattedMessage
       id="diagnostics.notAvailable"
@@ -339,8 +498,8 @@ function Metric({ value }: { readonly value: number | null }) {
   ) : (
     <FormattedNumber
       value={value}
-      minimumFractionDigits={3}
-      maximumFractionDigits={3}
+      minimumFractionDigits={digits}
+      maximumFractionDigits={digits}
     />
   );
 }

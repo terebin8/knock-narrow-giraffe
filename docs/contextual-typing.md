@@ -73,3 +73,14 @@ practice discards an unfinished lesson. The screen requires at least two
 completed guided lessons and displays held-out sample counts, metrics, and
 calibration. Small samples and small differences are not evidence of
 improvement. No typing history is uploaded by diagnostics.
+
+The word-risk comparison groups the same held-out complete words by whether
+they contained errors, reporting each model's average predicted risk and the
+mean paired log-loss difference (contextual minus baseline). It also reports
+multi-error words and partially observed words excluded from word evaluation.
+Words with no usable character context cannot be counted. This
+helps distinguish overprediction on error-free words from underprediction on
+error words; it does not identify a causal explanation, and the independence
+approximation and small or correlated samples remain important limitations.
+Character average precision evaluates ranking without the 50% threshold,
+grouping tied predictions; the held-out error rate is its no-skill reference.
