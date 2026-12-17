@@ -133,5 +133,7 @@ words, every word is a target. Results identify
 matching patterns and code-point positions, as well as unavailable or
 unrepresented patterns. If no eligible or matching dictionary words exist, it
 returns an explicit unavailable result rather than an unrelated lesson.
-This is a generation API only: a selection interface, separate typing mode,
-and training-result collection are not yet implemented.
+The pattern-practice screen lets users select patterns, preview generated
+words, and type the set in a separate experimental session. Mistyped positions
+are shown at completion, but the session is not persisted, used to update
+patterns, or added to ordinary results or lesson progression.

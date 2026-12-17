@@ -1,0 +1,42 @@
+.patterns {
+  display: grid;
+  gap: 0.5rem;
+  max-block-size: 24rem;
+  padding: 1rem;
+  overflow: auto;
+}
+
+.pattern {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-end;
+  margin-block: 1rem;
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+}
+
+.wordList {
+  max-inline-size: 60rem;
+  columns: 2;
+
+  li {
+    padding-block: 0.25rem;
+    break-inside: avoid;
+  }
+}
+
+.typing {
+  max-inline-size: 60rem;
+  margin-block: 1rem;
+}
