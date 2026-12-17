@@ -156,13 +156,17 @@ export function predictWordError(
   };
 }
 
-type CharacterOutcome = {
+export type CharacterOutcome = {
   readonly intended: string;
   readonly errorType: ContextualErrorType | null;
   readonly actual: string | null;
+  readonly sessionId: string;
+  readonly textPosition: number;
+  readonly word: string | null;
+  readonly position: number | null;
 };
 
-function resolveCharacterOutcomes(
+export function resolveCharacterOutcomes(
   observations: readonly ContextualObservation[],
 ): CharacterOutcome[] {
   const groups = new Map<
@@ -171,6 +175,8 @@ function resolveCharacterOutcomes(
       readonly sessionId: string;
       readonly position: number;
       readonly intended: string;
+      readonly word: string | null;
+      readonly wordPosition: number | null;
       readonly errors: ContextualObservation[];
     }
   >();
@@ -226,6 +232,8 @@ function resolveCharacterOutcomes(
               sessionId: observation.sessionId,
               position: observation.textPosition,
               intended: observation.intended,
+              word: observation.word,
+              wordPosition: observation.position,
               errors: [],
             }),
           );
@@ -256,10 +264,18 @@ function resolveCharacterOutcomes(
     for (const [position, step] of steps) {
       const key = outcomeKey(sessionId, position, step.intended);
       if (!groups.has(key)) {
+        const wordPosition =
+          position -
+          (step.observation.textPosition - step.observation.position);
+        const wordCharacters = [...step.observation.word];
+        const hasContext =
+          wordPosition >= 0 && wordCharacters[wordPosition] === step.intended;
         groups.set(key, {
           sessionId,
           position,
           intended: step.intended,
+          word: hasContext ? step.observation.word : null,
+          wordPosition: hasContext ? wordPosition : null,
           errors: [],
         });
       }
@@ -286,12 +302,20 @@ function resolveCharacterOutcomes(
         intended: group.intended,
         errorType: error?.errorType ?? "other",
         actual,
+        sessionId: group.sessionId,
+        textPosition: group.position,
+        word: group.word,
+        position: group.wordPosition,
       });
     } else if (accepted != null) {
       outcomes.push({
         intended: group.intended,
         errorType: null,
         actual: null,
+        sessionId: group.sessionId,
+        textPosition: group.position,
+        word: group.word,
+        position: group.wordPosition,
       });
     }
   }
