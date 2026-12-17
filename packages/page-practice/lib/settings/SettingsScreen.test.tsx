@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import { FakeIntlProvider } from "@keybr/intl";
+import { type PageData, PageDataContext } from "@keybr/pages-shared";
 import { FakePhoneticModel } from "@keybr/phonetic-model";
 import { PhoneticModelLoader } from "@keybr/phonetic-model-loader";
 import { FakeResultContext, ResultFaker } from "@keybr/result";
@@ -16,9 +17,11 @@ test("render", async () => {
   const r = render(
     <FakeIntlProvider>
       <FakeSettingsContext>
-        <FakeResultContext initialResults={faker.nextResultList(100)}>
-          <SettingsScreen />
-        </FakeResultContext>
+        <PageDataContext.Provider value={{ user: null } as PageData}>
+          <FakeResultContext initialResults={faker.nextResultList(100)}>
+            <SettingsScreen />
+          </FakeResultContext>
+        </PageDataContext.Provider>
       </FakeSettingsContext>
     </FakeIntlProvider>,
   );

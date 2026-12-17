@@ -1,6 +1,7 @@
 import { keyboardProps, type KeyId } from "@keybr/keyboard";
 import {
   type DailyGoal,
+  GuidedLesson,
   Lesson,
   type LessonKeys,
   lessonProps,
@@ -25,11 +26,19 @@ import {
 } from "@keybr/textinput";
 import { type IInputEvent } from "@keybr/textinput-events";
 import { type CodePoint } from "@keybr/unicode";
+import {
+  collectContextualObservation,
+  type ContextualObservation,
+} from "../contextual-data.ts";
 import { type LastLesson } from "./last-lesson.ts";
 import { type Progress } from "./progress.ts";
 
 export class LessonState {
-  readonly #onResult: (result: Result, textInput: TextInput) => void;
+  readonly #onResult: (
+    result: Result,
+    textInput: TextInput,
+    observations: readonly ContextualObservation[],
+  ) => void;
   readonly settings: Settings;
   readonly lesson: Lesson;
   readonly textInputSettings: TextInputSettings;
@@ -39,6 +48,8 @@ export class LessonState {
   readonly streakList: StreakList;
   readonly dailyGoal: DailyGoal;
   readonly lessonKeys: LessonKeys;
+  readonly #contextualSessionId: string | null;
+  readonly #contextualObservations: ContextualObservation[] = [];
 
   lastLesson: LastLesson | null = null;
 
@@ -49,11 +60,23 @@ export class LessonState {
 
   constructor(
     progress: Progress,
-    onResult: (result: Result, textInput: TextInput) => void,
+    onResult: (
+      result: Result,
+      textInput: TextInput,
+      observations: readonly ContextualObservation[],
+    ) => void,
   ) {
     this.#onResult = onResult;
     this.settings = progress.settings;
     this.lesson = progress.lesson;
+    const collectContextualData =
+      this.lesson instanceof GuidedLesson &&
+      this.settings.get(lessonProps.guided.collectContextualData);
+    this.#contextualSessionId = collectContextualData
+      ? [...crypto.getRandomValues(new Uint32Array(4))]
+          .map((value) => value.toString(16).padStart(8, "0"))
+          .join("")
+      : null;
     this.textInputSettings = toTextInputSettings(this.settings);
     this.textDisplaySettings = toTextDisplaySettings(this.settings);
     this.keyStatsMap = progress.keyStatsMap.copy();
@@ -73,16 +96,34 @@ export class LessonState {
   }
 
   onInput(event: IInputEvent): Feedback {
+    const beforePosition = this.textInput.pos;
     const feedback = this.textInput.onInput(event);
+    if (this.#contextualSessionId != null) {
+      this.#contextualObservations.push(
+        collectContextualObservation({
+          input: this.textInput,
+          event,
+          beforePosition,
+          feedback,
+          sessionId: this.#contextualSessionId,
+          layoutId: this.settings.get(keyboardProps.layout).id,
+          languageId: this.settings.get(keyboardProps.language).id,
+          timeStamp: Date.now(),
+        }),
+      );
+    }
     this.lines = this.textInput.lines;
     this.suffix = this.textInput.remaining.map(({ codePoint }) => codePoint);
     if (this.textInput.completed) {
-      this.#onResult(this.#makeResult(), this.textInput);
+      this.#onResult(this.#makeResult(), this.textInput, [
+        ...this.#contextualObservations,
+      ]);
     }
     return feedback;
   }
 
   #reset(fragment: StyledText) {
+    this.#contextualObservations.length = 0;
     this.textInput = new TextInput(fragment, this.textInputSettings);
     this.lines = this.textInput.lines;
     this.suffix = this.textInput.remaining.map(({ codePoint }) => codePoint);

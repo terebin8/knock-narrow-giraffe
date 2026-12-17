@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import { FakeIntlProvider } from "@keybr/intl";
 import { lessonProps, LessonType } from "@keybr/lesson";
+import { PageDataContext } from "@keybr/pages-shared";
 import { FakePhoneticModel } from "@keybr/phonetic-model";
 import { PhoneticModelLoader } from "@keybr/phonetic-model-loader";
 import { FakeResultContext, ResultFaker } from "@keybr/result";
@@ -21,9 +22,19 @@ test("render", async () => {
           .set(lessonProps.type, LessonType.CUSTOM)
           .set(lessonProps.customText.content, "abcdefghij")}
       >
-        <FakeResultContext initialResults={faker.nextResultList(100)}>
-          <PracticeScreen />
-        </FakeResultContext>
+        <PageDataContext.Provider
+          value={{
+            base: "",
+            locale: "en",
+            user: null,
+            publicUser: { id: null, name: "Anonymous", imageUrl: null },
+            settings: null,
+          }}
+        >
+          <FakeResultContext initialResults={faker.nextResultList(100)}>
+            <PracticeScreen />
+          </FakeResultContext>
+        </PageDataContext.Provider>
       </FakeSettingsContext>
     </FakeIntlProvider>,
   );

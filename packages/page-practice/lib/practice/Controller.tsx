@@ -10,6 +10,7 @@ import {
   useWindowEvent,
 } from "@keybr/widget";
 import { memo, type ReactNode, useMemo, useRef, useState } from "react";
+import { type ContextualObservation } from "./contextual-data.ts";
 import { Presenter } from "./Presenter.tsx";
 import {
   type LastLesson,
@@ -23,7 +24,10 @@ export const Controller = memo(function Controller({
   onResult,
 }: {
   readonly progress: Progress;
-  readonly onResult: (result: Result) => void;
+  readonly onResult: (
+    result: Result,
+    observations: readonly ContextualObservation[],
+  ) => void;
 }): ReactNode {
   const {
     state,
@@ -57,7 +61,10 @@ export const Controller = memo(function Controller({
 
 function useLessonState(
   progress: Progress,
-  onResult: (result: Result) => void,
+  onResult: (
+    result: Result,
+    observations: readonly ContextualObservation[],
+  ) => void,
 ) {
   const keyboard = useKeyboard();
   const timeout = useTimeout();
@@ -71,11 +78,14 @@ function useLessonState(
 
   return useMemo(() => {
     // New lesson.
-    const state = new LessonState(progress, (result, textInput) => {
-      setKey(key + 1);
-      lastLessonRef.current = makeLastLesson(result, textInput.steps);
-      onResultRef.current(result);
-    });
+    const state = new LessonState(
+      progress,
+      (result, textInput, observations) => {
+        setKey(key + 1);
+        lastLessonRef.current = makeLastLesson(result, textInput.steps);
+        onResultRef.current(result, observations);
+      },
+    );
     state.lastLesson = lastLessonRef.current;
     setLines(state.lines);
     setDepressedKeys(state.depressedKeys);
