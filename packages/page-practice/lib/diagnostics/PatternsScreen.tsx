@@ -11,9 +11,9 @@ import {
 import {
   type DiscoveredErrorPattern,
   discoverErrorPatterns,
-  type ErrorPatternDefinition,
 } from "../practice/error-patterns.ts";
 import { views } from "../views.tsx";
+import { PatternName } from "./PatternName.tsx";
 import * as styles from "./PatternsScreen.module.less";
 
 type State =
@@ -61,7 +61,7 @@ export function PatternsScreen() {
       <p>
         <FormattedMessage
           id="patterns.caution"
-          defaultMessage="These are exploratory associations, not proven causes or validated predictions. Patterns may overlap, and small or correlated samples can be misleading. Pattern-based practice is not available yet."
+          defaultMessage="These are exploratory associations, not proven causes or validated predictions. Patterns may overlap, and small or correlated samples can be misleading."
         />
       </p>
       <PatternsContent
@@ -69,6 +69,13 @@ export function PatternsScreen() {
         userKey={userKey}
         languageId={languageId}
         layoutId={layoutId}
+      />
+      <Button
+        label={formatMessage({
+          id: "patterns.practice",
+          defaultMessage: "Build targeted practice",
+        })}
+        onClick={() => setView("pattern-practice")}
       />
       <Button
         label={formatMessage({
@@ -463,64 +470,6 @@ function PatternsList({
 
 function isSort(value: string): value is Sort {
   return sorts.includes(value);
-}
-
-function PatternName({
-  definition,
-}: {
-  readonly definition: ErrorPatternDefinition;
-}) {
-  switch (definition.kind) {
-    case "previous-character":
-      return (
-        <FormattedMessage
-          id="patterns.after"
-          defaultMessage="“{intended}” after “{previous}”"
-          values={{
-            intended: definition.intended,
-            previous: definition.previous,
-          }}
-        />
-      );
-    case "following-character":
-      return (
-        <FormattedMessage
-          id="patterns.before"
-          defaultMessage="“{intended}” before “{following}”"
-          values={{
-            intended: definition.intended,
-            following: definition.following,
-          }}
-        />
-      );
-    case "word-position":
-      switch (definition.position) {
-        case "beginning":
-          return (
-            <FormattedMessage
-              id="patterns.beginning"
-              defaultMessage="“{intended}” at the beginning of a word"
-              values={{ intended: definition.intended }}
-            />
-          );
-        case "middle":
-          return (
-            <FormattedMessage
-              id="patterns.middle"
-              defaultMessage="“{intended}” in the middle of a word"
-              values={{ intended: definition.intended }}
-            />
-          );
-        case "end":
-          return (
-            <FormattedMessage
-              id="patterns.end"
-              defaultMessage="“{intended}” at the end of a word"
-              values={{ intended: definition.intended }}
-            />
-          );
-      }
-  }
 }
 
 function PatternCounts({

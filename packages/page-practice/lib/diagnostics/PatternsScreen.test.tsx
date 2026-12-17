@@ -141,6 +141,8 @@ test("shows current guided patterns and their comparison, with filters and navig
       target: { value: "101" },
     });
     r.getByRole("alert");
+    fireEvent.click(r.getByRole("button", { name: "Build targeted practice" }));
+    strictEqual(r.getView(), "pattern-practice");
     fireEvent.click(r.getByRole("button", { name: "Back to diagnostics" }));
     strictEqual(r.getView(), "diagnostics");
     r.unmount();
