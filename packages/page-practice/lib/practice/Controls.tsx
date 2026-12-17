@@ -4,6 +4,7 @@ import { useSettings } from "@keybr/settings";
 import { Button, Icon, IconButton, useView } from "@keybr/widget";
 import {
   mdiAspectRatio,
+  mdiChartBoxOutline,
   mdiCog,
   mdiHelpCircleOutline,
   mdiRedo,
@@ -63,6 +64,17 @@ export const Controls = memo(function Controls({
           defaultMessage: "Switch the current interface layout.",
         })}
         onClick={onChangeView}
+      />
+      <IconButton
+        icon={<Icon shape={mdiChartBoxOutline} />}
+        title={formatMessage({
+          id: "practice.widget.diagnostics.description",
+          defaultMessage:
+            "Error diagnostics (leaves the current unfinished lesson).",
+        })}
+        onClick={() => {
+          setView("diagnostics");
+        }}
       />
       {settings.isNew ? (
         <Button

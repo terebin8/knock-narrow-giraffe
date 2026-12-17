@@ -65,4 +65,11 @@ and word log loss, Brier score, precision and recall at a 0.5 threshold,
 calibration bins, and error classification counts. Synthetic tests exercise the
 comparison, but no real-history improvement has been established. The baseline
 remains the preferred model pending sufficient held-out real data. Pattern
-discovery and UI integration have not been implemented yet.
+discovery and prediction-based practice have not been implemented yet.
+
+The practice toolbar's Error diagnostics button opens a local-only comparison
+for the current account, language, and keyboard layout. Navigating away from
+practice discards an unfinished lesson. The screen requires at least two
+completed guided lessons and displays held-out sample counts, metrics, and
+calibration. Small samples and small differences are not evidence of
+improvement. No typing history is uploaded by diagnostics.
