@@ -22,10 +22,12 @@ test("compiled catalogs contain the contextual analysis messages", async () => {
     (id) =>
       id.startsWith("settings.contextualData.") ||
       id.startsWith("diagnostics.") ||
+      id.startsWith("patterns.") ||
       id === "practice.widget.diagnostics.description",
   );
   ok(ids.includes("settings.contextualData.guided"));
   ok(ids.includes("diagnostics.insufficient"));
+  ok(ids.includes("patterns.title"));
   const hash = (id: string) =>
     createHash("sha512").update(id).digest("base64").substring(0, 8);
 
@@ -44,6 +46,13 @@ test("compiled catalogs contain the contextual analysis messages", async () => {
   strictEqual(
     intl.formatMessage({ id: hash("diagnostics.title") }),
     "Error prediction diagnostics",
+  );
+  strictEqual(
+    intl.formatMessage(
+      { id: hash("patterns.counts") },
+      { errors: 2, observations: 5, rate: "40%", sessions: 1 },
+    ),
+    "2 / 5 errors (40%); 1 session",
   );
   strictEqual(
     intl.formatMessage(
