@@ -112,8 +112,7 @@ The diagnostics screen links to a local pattern browser for the current
 account, language, and keyboard layout. It displays the matching and comparison
 counts, error rates, session counts, differences, example words, and heuristic
 data-sufficiency labels. Candidates can be filtered and sorted; no history is
-uploaded. Pattern selection, targeted practice, and validation on independent
-real history remain future work.
+uploaded. Validation on independent real history remains future work.
 
 ## Pattern-targeted word generation
 
@@ -134,6 +133,13 @@ matching patterns and code-point positions, as well as unavailable or
 unrepresented patterns. If no eligible or matching dictionary words exist, it
 returns an explicit unavailable result rather than an unrelated lesson.
 The pattern-practice screen lets users select patterns, preview generated
-words, and type the set in a separate experimental session. Mistyped positions
-are shown at completion, but the session is not persisted, used to update
-patterns, or added to ordinary results or lesson progression.
+words, and type continuously generated sets in a separate experimental
+session. Within each data-sufficiency group the list is ordered by observed
+error rate; insufficient-data candidates are hidden unless requested. Selection shortcuts apply to the
+visible list, except that exploratory-only selection excludes insufficient
+candidates. A session shows last-set accuracy and speed, plus each selected
+pattern's first and most recent set containing observations. These per-position
+error rates are descriptive, may overlap, and do not establish improvement.
+Practice observations and metrics are kept only in memory until leaving the
+session; they are not saved, used to update discovered patterns, or added to
+ordinary results or lesson progression.

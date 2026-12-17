@@ -1,4 +1,9 @@
-import { keyboardProps, KeyboardProvider, useKeyboard } from "@keybr/keyboard";
+import {
+  keyboardProps,
+  KeyboardProvider,
+  type KeyId,
+  useKeyboard,
+} from "@keybr/keyboard";
 import { schedule } from "@keybr/lang";
 import { GuidedLesson, type Lesson } from "@keybr/lesson";
 import { LessonLoader } from "@keybr/lesson-loader";
@@ -6,11 +11,17 @@ import { Screen, usePageData } from "@keybr/pages-shared";
 import { type Result, useResults } from "@keybr/result";
 import { useSettings } from "@keybr/settings";
 import {
+  makeStats,
   TextInput,
   toTextDisplaySettings,
   toTextInputSettings,
 } from "@keybr/textinput";
-import { emulateLayout } from "@keybr/textinput-events";
+import {
+  addKey,
+  deleteKey,
+  emulateLayout,
+  ModifierState,
+} from "@keybr/textinput-events";
 import { useSoundPlayer } from "@keybr/textinput-sounds";
 import { TextArea } from "@keybr/textinput-ui";
 import { type CodePoint } from "@keybr/unicode";
@@ -18,13 +29,20 @@ import { Button, type Focusable, Header, useView } from "@keybr/widget";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FormattedMessage, useIntl } from "react-intl";
 import {
+  collectContextualObservation,
+  type ContextualObservation,
+} from "../practice/contextual-data.ts";
+import {
   ContextualDataStorage,
   contextualUserKey,
 } from "../practice/contextual-storage.ts";
 import {
   type DiscoveredErrorPattern,
   discoverErrorPatterns,
+  matchesErrorPattern,
 } from "../practice/error-patterns.ts";
+import { resolveCharacterOutcomes } from "../practice/error-prediction.ts";
+import { KeyboardPresenter } from "../practice/KeyboardPresenter.tsx";
 import {
   generatePatternPractice,
   type PatternPracticeResult,
@@ -215,9 +233,27 @@ export function PatternPracticeBuilder({
   readonly unlocked: ReadonlySet<CodePoint>;
 }) {
   const { formatMessage, formatNumber } = useIntl();
-  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
-    () => new Set(patterns.slice(0, 1).map(({ id }) => id)),
+  const sortedPatterns = useMemo(
+    () =>
+      [...patterns].sort(
+        (a, b) =>
+          b.errorRate - a.errorRate ||
+          b.score - a.score ||
+          a.id.localeCompare(b.id),
+      ),
+    [patterns],
   );
+  const sufficient = sortedPatterns.filter(
+    ({ reliability }) => reliability === "exploratory",
+  );
+  const insufficient = sortedPatterns.filter(
+    ({ reliability }) => reliability === "insufficient",
+  );
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
+    () => new Set(sufficient.slice(0, 1).map(({ id }) => id)),
+  );
+  const [includeInsufficient, setIncludeInsufficient] = useState(false);
+  const [threshold, setThreshold] = useState("20");
   const [wordCount, setWordCount] = useState("20");
   const [targetFraction, setTargetFraction] = useState("70");
   const [result, setResult] = useState<PatternPracticeResult | null>(null);
@@ -232,13 +268,38 @@ export function PatternPracticeBuilder({
     Number.isFinite(numericTargetFraction) &&
     numericTargetFraction >= 1 &&
     numericTargetFraction <= 100;
-  const selectedPatterns = patterns.filter(({ id }) => selectedIds.has(id));
+  const availablePatterns = includeInsufficient
+    ? [...sufficient, ...insufficient]
+    : sufficient;
+  const selectedPatterns = sortedPatterns.filter(({ id }) =>
+    selectedIds.has(id),
+  );
+  const validThreshold =
+    threshold.trim() !== "" &&
+    Number.isFinite(Number(threshold)) &&
+    Number(threshold) >= 0 &&
+    Number(threshold) <= 100;
+  const selectPatterns = (chosen: readonly DiscoveredErrorPattern[]) => {
+    setSelectedIds(new Set(chosen.map(({ id }) => id)));
+    setResult(null);
+  };
 
   if (typing && result?.status === "ready") {
     return (
       <PatternTypingSession
         key={sessionKey}
         words={result.words}
+        patterns={selectedPatterns}
+        generate={() =>
+          generatePatternPractice({
+            wordList,
+            unlocked,
+            patterns: selectedPatterns.map(({ definition }) => definition),
+            wordCount: numericWordCount,
+            minimumTargetFraction: numericTargetFraction / 100,
+            random: Math.random,
+          })
+        }
         onBack={() => setTyping(false)}
       />
     );
@@ -262,6 +323,97 @@ export function PatternPracticeBuilder({
         </p>
       ) : (
         <>
+          <p>
+            <FormattedMessage
+              id="patternPractice.order"
+              defaultMessage="Within each data-sufficiency group, patterns are ordered by observed error rate, highest first. “Exploratory” is a sample-size label, not proof of a reliable pattern."
+            />
+          </p>
+          <div className={styles.controls}>
+            <Button
+              label={formatMessage({
+                id: "patternPractice.selectAll",
+                defaultMessage: "Select all shown",
+              })}
+              onClick={() => selectPatterns(availablePatterns)}
+            />
+            <Button
+              label={formatMessage({
+                id: "patternPractice.topFive",
+                defaultMessage: "Select top 5",
+              })}
+              onClick={() => selectPatterns(availablePatterns.slice(0, 5))}
+            />
+            <Button
+              label={formatMessage({
+                id: "patternPractice.topTen",
+                defaultMessage: "Select top 10",
+              })}
+              onClick={() => selectPatterns(availablePatterns.slice(0, 10))}
+            />
+            <Button
+              label={formatMessage({
+                id: "patternPractice.selectSufficient",
+                defaultMessage: "Select exploratory patterns",
+              })}
+              onClick={() => selectPatterns(sufficient)}
+            />
+            <label>
+              <FormattedMessage
+                id="patternPractice.threshold"
+                defaultMessage="Minimum observed error rate (%)"
+              />
+              <input
+                type="number"
+                min="0"
+                max="100"
+                step="any"
+                value={threshold}
+                onChange={(event) => setThreshold(event.target.value)}
+              />
+            </label>
+            <Button
+              disabled={!validThreshold}
+              label={formatMessage({
+                id: "patternPractice.selectThreshold",
+                defaultMessage: "Select at or above threshold",
+              })}
+              onClick={() =>
+                selectPatterns(
+                  availablePatterns.filter(
+                    ({ errorRate }) => errorRate >= Number(threshold) / 100,
+                  ),
+                )
+              }
+            />
+          </div>
+          {!validThreshold && (
+            <p role="alert">
+              <FormattedMessage
+                id="patternPractice.invalidThreshold"
+                defaultMessage="Enter an error rate from 0 to 100."
+              />
+            </p>
+          )}
+          <label>
+            <input
+              type="checkbox"
+              checked={includeInsufficient}
+              onChange={(event) => {
+                const checked = event.target.checked;
+                setIncludeInsufficient(checked);
+                if (!checked)
+                  selectPatterns(
+                    sufficient.filter(({ id }) => selectedIds.has(id)),
+                  );
+              }}
+            />{" "}
+            <FormattedMessage
+              id="patternPractice.includeInsufficient"
+              defaultMessage="Show patterns with insufficient data ({count})"
+              values={{ count: insufficient.length }}
+            />
+          </label>
           <fieldset className={styles.patterns}>
             <legend>
               <FormattedMessage
@@ -269,43 +421,61 @@ export function PatternPracticeBuilder({
                 defaultMessage="Choose patterns to practice"
               />
             </legend>
-            {patterns.map((pattern) => (
-              <label className={styles.pattern} key={pattern.id}>
-                <input
-                  type="checkbox"
-                  checked={selectedIds.has(pattern.id)}
-                  onChange={() => {
-                    setSelectedIds((previous) => {
-                      const next = new Set(previous);
-                      if (next.has(pattern.id)) next.delete(pattern.id);
-                      else next.add(pattern.id);
-                      return next;
-                    });
-                    setResult(null);
-                  }}
-                />
-                <span>
-                  <PatternName definition={pattern.definition} />
-                  {" — "}
-                  {pattern.errors}/{pattern.observations}
-                  {" ("}
-                  {formatNumber(pattern.errorRate, {
-                    style: "percent",
-                    maximumFractionDigits: 1,
-                  })}
-                  )
-                  {pattern.reliability === "insufficient" && (
-                    <>
-                      {" · "}
+            <strong>
+              <FormattedMessage
+                id="patternPractice.exploratoryHeading"
+                defaultMessage="Exploratory patterns"
+              />
+            </strong>
+            {[...sufficient, ...(includeInsufficient ? insufficient : [])].map(
+              (pattern, index) => (
+                <span key={pattern.id}>
+                  {includeInsufficient && index === sufficient.length && (
+                    <strong>
                       <FormattedMessage
-                        id="patterns.insufficient"
+                        id="patternPractice.insufficientHeading"
                         defaultMessage="Insufficient data"
                       />
-                    </>
+                    </strong>
                   )}
+                  <label className={styles.pattern} key={pattern.id}>
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.has(pattern.id)}
+                      onChange={() => {
+                        setSelectedIds((previous) => {
+                          const next = new Set(previous);
+                          if (next.has(pattern.id)) next.delete(pattern.id);
+                          else next.add(pattern.id);
+                          return next;
+                        });
+                        setResult(null);
+                      }}
+                    />
+                    <span>
+                      <PatternName definition={pattern.definition} />
+                      {" — "}
+                      {pattern.errors}/{pattern.observations}
+                      {" ("}
+                      {formatNumber(pattern.errorRate, {
+                        style: "percent",
+                        maximumFractionDigits: 1,
+                      })}
+                      )
+                      {pattern.reliability === "insufficient" && (
+                        <>
+                          {" · "}
+                          <FormattedMessage
+                            id="patterns.insufficient"
+                            defaultMessage="Insufficient data"
+                          />
+                        </>
+                      )}
+                    </span>
+                  </label>
                 </span>
-              </label>
-            ))}
+              ),
+            )}
           </fieldset>
           <div className={styles.controls}>
             <label>
@@ -470,16 +640,19 @@ export function PatternPracticeBuilder({
 
 function PatternTypingSession({
   words,
+  patterns,
+  generate,
   onBack,
 }: {
   readonly words: readonly PatternPracticeWord[];
+  readonly patterns: readonly DiscoveredErrorPattern[];
+  readonly generate: () => PatternPracticeResult;
   readonly onBack: () => void;
 }) {
   const { settings } = useSettings();
   const keyboard = useKeyboard();
   const player = useSoundPlayer();
   const focusRef = useRef<Focusable>(null);
-  const text = useMemo(() => words.map(({ word }) => word).join(" "), [words]);
   const inputSettings = useMemo(
     () => toTextInputSettings(settings),
     [settings],
@@ -488,64 +661,96 @@ function PatternTypingSession({
     () => toTextDisplaySettings(settings),
     [settings],
   );
-  const input = useMemo(
-    () => new TextInput(text, inputSettings),
-    [inputSettings, text],
-  );
+  const [session, setSession] = useState(() => ({
+    input: new TextInput(
+      words.map(({ word }) => word).join(" "),
+      inputSettings,
+    ),
+    observations: [] as ContextualObservation[],
+    completed: 0,
+    summaries: patterns.map(() => ({
+      first: null as PatternCounts | null,
+      latest: null as PatternCounts | null,
+    })),
+    latestStats: null as ReturnType<typeof makeStats> | null,
+  }));
+  const input = session.input;
   const [, setRevision] = useState(0);
-  const [complete, setComplete] = useState(false);
+  const [failure, setFailure] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [depressedKeys, setDepressedKeys] = useState<readonly KeyId[]>([]);
   const { formatMessage } = useIntl();
   const inputListener = useMemo(
     () =>
       emulateLayout(settings, keyboard, {
-        onKeyDown: () => {},
-        onKeyUp: () => {},
+        onKeyDown: (event) =>
+          setDepressedKeys((keys) => addKey(keys, event.code)),
+        onKeyUp: (event) =>
+          setDepressedKeys((keys) => deleteKey(keys, event.code)),
         onInput: (event) => {
           if (input.completed) return;
-          player(input.onInput(event));
-          if (input.completed) setComplete(true);
+          const beforePosition = input.pos;
+          const feedback = input.onInput(event);
+          session.observations.push(
+            collectContextualObservation({
+              input,
+              event,
+              beforePosition,
+              feedback,
+              sessionId: "current-practice-set",
+              layoutId: settings.get(keyboardProps.layout).id,
+              languageId: settings.get(keyboardProps.language).id,
+              timeStamp: event.timeStamp,
+            }),
+          );
+          player(feedback);
+          if (input.completed) {
+            const counts = countPatternOutcomes(session.observations, patterns);
+            const summaries = session.summaries.map((summary, index) => {
+              const latest = counts[index];
+              return latest.observations
+                ? { first: summary.first ?? latest, latest }
+                : summary;
+            });
+            const next = generate();
+            if (next.status !== "ready") {
+              setSession({
+                ...session,
+                completed: session.completed + 1,
+                summaries,
+                latestStats: makeStats(input.steps),
+              });
+              setFailure(true);
+            } else {
+              setSession({
+                input: new TextInput(
+                  next.words.map(({ word }) => word).join(" "),
+                  inputSettings,
+                ),
+                observations: [],
+                completed: session.completed + 1,
+                summaries,
+                latestStats: makeStats(input.steps),
+              });
+            }
+          }
           setRevision((value) => value + 1);
         },
       }),
-    [input, keyboard, player, settings],
+    [
+      generate,
+      input,
+      inputSettings,
+      keyboard,
+      patterns,
+      player,
+      session,
+      settings,
+    ],
   );
   const handleKeyDown = inputListener.onKeyDown;
   const handleKeyUp = inputListener.onKeyUp;
   const handleInput = inputListener.onInput;
-
-  if (complete) {
-    const errorCount = input.steps.filter(({ typo }) => typo).length;
-    return (
-      <section>
-        <Header level={2}>
-          <FormattedMessage
-            id="patternPractice.complete"
-            defaultMessage="Practice set complete"
-          />
-        </Header>
-        <p>
-          <FormattedMessage
-            id="patternPractice.errors"
-            defaultMessage="Mistyped or skipped character positions: {count}."
-            values={{ count: errorCount }}
-          />
-        </p>
-        <p>
-          <FormattedMessage
-            id="patternPractice.notSaved"
-            defaultMessage="This experimental session was not saved and did not change your regular lesson statistics."
-          />
-        </p>
-        <Button
-          label={formatMessage({
-            id: "patternPractice.backToSet",
-            defaultMessage: "Back to generated set",
-          })}
-          onClick={onBack}
-        />
-      </section>
-    );
-  }
 
   return (
     <section>
@@ -555,12 +760,123 @@ function PatternTypingSession({
           defaultMessage="Type the generated words"
         />
       </Header>
+      <div
+        className={styles.metrics}
+        aria-label={formatMessage({
+          id: "patternPractice.metrics",
+          defaultMessage: "Session metrics",
+        })}
+      >
+        <p>
+          <FormattedMessage
+            id="patternPractice.completedSets"
+            defaultMessage="Sets completed: {count}"
+            values={{ count: session.completed }}
+          />
+        </p>
+        <p>
+          <FormattedMessage
+            id="patternPractice.latestAccuracy"
+            defaultMessage="Last set accuracy: {value}"
+            values={{
+              value:
+                session.latestStats && session.latestStats.length
+                  ? formatMessage(
+                      {
+                        id: "patternPractice.percent",
+                        defaultMessage: "{value}%",
+                      },
+                      { value: Math.round(session.latestStats.accuracy * 100) },
+                    )
+                  : "—",
+            }}
+          />
+        </p>
+        <p>
+          <FormattedMessage
+            id="patternPractice.latestSpeed"
+            defaultMessage="Last set speed: {value} WPM"
+            values={{
+              value:
+                session.latestStats && session.latestStats.time
+                  ? Math.round(session.latestStats.speed / 5)
+                  : "—",
+            }}
+          />
+        </p>
+      </div>
+      <details>
+        <summary>
+          <FormattedMessage
+            id="patternPractice.patternProgress"
+            defaultMessage="Pattern progress in this session"
+          />
+        </summary>
+        <p>
+          <FormattedMessage
+            id="patternPractice.progressHelp"
+            defaultMessage="First and latest completed sets containing each pattern; counts may be small and differences do not prove improvement. Nothing is saved."
+          />
+        </p>
+        <table className={styles.progressTable}>
+          <thead>
+            <tr>
+              <th scope="col">
+                <FormattedMessage
+                  id="patterns.pattern"
+                  defaultMessage="Pattern"
+                />
+              </th>
+              <th scope="col">
+                <FormattedMessage
+                  id="patternPractice.firstSet"
+                  defaultMessage="First set"
+                />
+              </th>
+              <th scope="col">
+                <FormattedMessage
+                  id="patternPractice.lastSet"
+                  defaultMessage="Latest set"
+                />
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {patterns.map((pattern, index) => (
+              <tr key={pattern.id}>
+                <th scope="row">
+                  <PatternName definition={pattern.definition} />
+                </th>
+                <td>
+                  <PatternCount count={session.summaries[index].first} />
+                </td>
+                <td>
+                  <PatternCount count={session.summaries[index].latest} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+      {failure && (
+        <p role="alert">
+          <FormattedMessage
+            id="patternPractice.nextError"
+            defaultMessage="Could not generate the next set. Return to the generated set and try again."
+          />
+        </p>
+      )}
       <div className={styles.typing}>
         <TextArea
           focusRef={focusRef}
           settings={displaySettings}
           lines={input.lines}
           wrap={true}
+          onFocus={() => setFocused(true)}
+          onBlur={() => {
+            setFocused(false);
+            setDepressedKeys([]);
+          }}
           onKeyDown={handleKeyDown}
           onKeyUp={handleKeyUp}
           onInput={handleInput}
@@ -573,6 +889,15 @@ function PatternTypingSession({
           values={{ done: input.pos, total: input.length }}
         />
       </p>
+      <div className={styles.keyboard}>
+        <KeyboardPresenter
+          focus={focused}
+          depressedKeys={depressedKeys}
+          toggledKeys={ModifierState.modifiers}
+          suffix={input.remaining.map(({ codePoint }) => codePoint)}
+          lastLesson={null}
+        />
+      </div>
       <Button
         label={formatMessage({
           id: "patternPractice.cancel",
@@ -581,5 +906,50 @@ function PatternTypingSession({
         onClick={onBack}
       />
     </section>
+  );
+}
+
+type PatternCounts = { readonly observations: number; readonly errors: number };
+
+function countPatternOutcomes(
+  observations: readonly ContextualObservation[],
+  patterns: readonly DiscoveredErrorPattern[],
+): PatternCounts[] {
+  const counts = patterns.map(() => ({ observations: 0, errors: 0 }));
+  for (const outcome of resolveCharacterOutcomes(observations)) {
+    if (outcome.word == null || outcome.position == null) continue;
+    patterns.forEach((pattern, index) => {
+      if (
+        matchesErrorPattern(
+          pattern.definition,
+          outcome.word!,
+          outcome.position!,
+        )
+      ) {
+        counts[index].observations++;
+        counts[index].errors += Number(outcome.errorType != null);
+      }
+    });
+  }
+  return counts;
+}
+
+function PatternCount({ count }: { readonly count: PatternCounts | null }) {
+  const { formatNumber } = useIntl();
+  return count == null ? (
+    "—"
+  ) : (
+    <FormattedMessage
+      id="patternPractice.sessionCount"
+      defaultMessage="{errors} / {total} errors ({rate})"
+      values={{
+        errors: count.errors,
+        total: count.observations,
+        rate: formatNumber(count.errors / count.observations, {
+          style: "percent",
+          maximumFractionDigits: 1,
+        }),
+      }}
+    />
   );
 }
