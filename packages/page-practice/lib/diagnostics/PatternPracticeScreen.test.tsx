@@ -1,4 +1,4 @@
-import { deepStrictEqual, strictEqual } from "node:assert";
+import { deepStrictEqual, ok, strictEqual } from "node:assert";
 import { afterEach, test } from "node:test";
 import { FakeIntlProvider } from "@keybr/intl";
 import { KeyboardProvider } from "@keybr/keyboard";
@@ -6,10 +6,11 @@ import { lessonProps, LessonType } from "@keybr/lesson";
 import { type PageData, PageDataContext } from "@keybr/pages-shared";
 import { FakePhoneticModel } from "@keybr/phonetic-model";
 import { PhoneticModelLoader } from "@keybr/phonetic-model-loader";
-import { FakeResultContext } from "@keybr/result";
+import { FakeResultContext, ResultContext } from "@keybr/result";
 import { FakeSettingsContext, Settings } from "@keybr/settings";
 import { ViewContext } from "@keybr/widget";
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { cleanup, fireEvent, render, within } from "@testing-library/react";
+import { ContextualDataStorage } from "../practice/contextual-storage.ts";
 import { type DiscoveredErrorPattern } from "../practice/error-patterns.ts";
 import {
   PatternPracticeBuilder,
@@ -73,8 +74,22 @@ function renderBuilder() {
   );
 }
 
-test("selects patterns, generates an explainable set, and completes an unsaved session", () => {
+test("selects patterns, generates an explainable set, and continues an unsaved session", () => {
   const r = renderBuilder();
+  strictEqual(r.queryByLabelText(/“a” before “s”/), null);
+  fireEvent.click(r.getByLabelText(/Show patterns with insufficient data/));
+  fireEvent.click(r.getByRole("button", { name: "Select all shown" }));
+  strictEqual(
+    (r.getByLabelText(/“a” before “s”/) as HTMLInputElement).checked,
+    true,
+  );
+  fireEvent.click(
+    r.getByRole("button", { name: "Select exploratory patterns" }),
+  );
+  strictEqual(
+    (r.getByLabelText(/“a” before “s”/) as HTMLInputElement).checked,
+    false,
+  );
   fireEvent.click(r.getByLabelText(/“a” before “s”/));
   fireEvent.click(r.getByRole("button", { name: "Generate practice" }));
   r.getByText(/Generated 20 words from 4 eligible dictionary words/);
@@ -97,14 +112,131 @@ test("selects patterns, generates an explainable set, and completes an unsaved s
       data: character,
     });
   }
-  r.getByRole("heading", { name: "Practice set complete" });
-  r.getByText("Mistyped or skipped character positions: 0.");
-  r.getByText(
-    /was not saved and did not change your regular lesson statistics/,
-  );
-  fireEvent.click(r.getByRole("button", { name: "Back to generated set" }));
+  r.getByText("Sets completed: 1");
+  r.getByRole("heading", { name: "Type the generated words" });
+  strictEqual(r.container.querySelector("textarea"), textArea);
+  strictEqual(document.activeElement, textArea);
+  fireEvent.click(r.getByRole("button", { name: "Return to generated set" }));
   r.getByRole("button", { name: "Start typing this set" });
   r.unmount();
+});
+
+test("bulk selection ranks visible patterns by observed error rate", () => {
+  const many = Array.from({ length: 12 }, (_, i) => ({
+    ...patterns[0],
+    id: `pattern-${i}`,
+    definition: {
+      kind: "previous-character" as const,
+      intended: "a",
+      previous: String.fromCharCode(97 + i),
+    },
+    errorRate: (i + 1) / 20,
+  }));
+  const r = render(
+    <FakeIntlProvider>
+      <FakeSettingsContext>
+        <PatternPracticeBuilder
+          patterns={many}
+          wordList={["la"]}
+          unlocked={new Set([97, 108])}
+        />
+      </FakeSettingsContext>
+    </FakeIntlProvider>,
+  );
+  const checkboxes = () => [
+    ...r
+      .getByRole("group", { name: "Choose patterns to practice" })
+      .querySelectorAll<HTMLInputElement>("input"),
+  ];
+  const checkedLabels = () =>
+    checkboxes()
+      .filter((item) => item.checked)
+      .map((item) => item.closest("label")!.textContent);
+  fireEvent.click(r.getByRole("button", { name: "Select top 5" }));
+  strictEqual(checkedLabels().length, 5);
+  ok(checkedLabels()[0]!.includes("“a” after “l”"));
+  ok(checkedLabels()[4]!.includes("“a” after “h”"));
+  fireEvent.click(r.getByRole("button", { name: "Select top 10" }));
+  strictEqual(checkedLabels().length, 10);
+  fireEvent.click(r.getByRole("button", { name: "Select all shown" }));
+  strictEqual(checkedLabels().length, 12);
+  fireEvent.change(r.getByLabelText("Minimum observed error rate (%)"), {
+    target: { value: "50" },
+  });
+  fireEvent.click(
+    r.getByRole("button", { name: "Select at or above threshold" }),
+  );
+  strictEqual(checkedLabels().length, 3);
+  fireEvent.change(r.getByLabelText("Minimum observed error rate (%)"), {
+    target: { value: "101" },
+  });
+  strictEqual(
+    r
+      .getByRole("button", { name: "Select at or above threshold" })
+      .hasAttribute("disabled"),
+    true,
+  );
+});
+
+test("shows first and latest per-pattern errors without saving session data", (t) => {
+  const append = t.mock.method(ContextualDataStorage.prototype, "append");
+  let savedResults = 0;
+  const r = render(
+    <FakeIntlProvider>
+      <FakeSettingsContext>
+        <KeyboardProvider>
+          <ResultContext.Provider
+            value={{
+              results: [],
+              appendResults: () => {
+                savedResults++;
+              },
+              clearResults: () => {},
+            }}
+          >
+            <PatternPracticeBuilder
+              patterns={[patterns[0]]}
+              wordList={["la"]}
+              unlocked={new Set([97, 108])}
+            />
+          </ResultContext.Provider>
+        </KeyboardProvider>
+      </FakeSettingsContext>
+    </FakeIntlProvider>,
+  );
+  fireEvent.change(r.getByLabelText("Words (1–100)"), {
+    target: { value: "1" },
+  });
+  fireEvent.click(r.getByRole("button", { name: "Generate practice" }));
+  fireEvent.click(r.getByRole("button", { name: "Start typing this set" }));
+  const textarea = r.container.querySelector("textarea")!;
+  const type = (text: string) => {
+    for (const data of text)
+      fireEvent.input(textarea, { inputType: "insertText", data });
+  };
+  type("lxa");
+  r.getByText("Sets completed: 1");
+  fireEvent.click(r.getByText("Pattern progress in this session"));
+  const row = r.getByRole("row", { name: /“a” after “l”/ });
+  deepStrictEqual(
+    within(row)
+      .getAllByRole("cell")
+      .map((cell) => cell.textContent),
+    ["1 / 1 errors (100%)", "1 / 1 errors (100%)"],
+  );
+  type("la");
+  r.getByText("Sets completed: 2");
+  deepStrictEqual(
+    within(row)
+      .getAllByRole("cell")
+      .map((cell) => cell.textContent),
+    ["1 / 1 errors (100%)", "0 / 1 errors (0%)"],
+  );
+  strictEqual(append.mock.callCount(), 0);
+  strictEqual(savedResults, 0);
+  fireEvent.click(r.getByRole("button", { name: "Return to generated set" }));
+  fireEvent.click(r.getByRole("button", { name: "Start typing this set" }));
+  r.getByText("Sets completed: 0");
 });
 
 test("invalid inputs and empty pattern selection cannot generate a set", () => {
