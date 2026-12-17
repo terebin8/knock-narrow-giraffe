@@ -40,5 +40,29 @@ characters inherit that prior with zero confidence. By default, only guided
 observations are included; callers must opt in to other sources explicitly.
 
 Word risk combines character marginals as `1 - product(1 - p)`, an independence
-approximation. Contextual features, pattern discovery, prediction evaluation,
-and UI integration have not been implemented yet.
+approximation.
+
+## Experimental contextual model and evaluation
+
+A separate experimental model uses the same resolved outcomes as the baseline.
+It conditions on configurable previous and following characters, word position,
+and adjacent repetition, each combined with the intended character. It averages
+separately smoothed feature estimates around the baseline; feature matches are
+not independent samples. Unseen contexts fall back to the baseline. Contextual
+sample counts indicate exposure, not statistical confidence. Error types and
+substitutions currently use baseline character counts, not contextual counts.
+Callers can filter by language and layout when building and evaluating the
+model; without those filters, observations from different configurations are
+combined.
+Recovered characters without a reliably known word context are excluded from
+contextual feature training and evaluation, but remain in the baseline.
+
+Temporal evaluation expects completed sessions as input, trains on earlier
+sessions, and tests on later sessions, rejecting overlapping intervals. Both
+models use the same test positions; word metrics include only fully observed
+words. It reports character
+and word log loss, Brier score, precision and recall at a 0.5 threshold,
+calibration bins, and error classification counts. Synthetic tests exercise the
+comparison, but no real-history improvement has been established. The baseline
+remains the preferred model pending sufficient held-out real data. Pattern
+discovery and UI integration have not been implemented yet.
