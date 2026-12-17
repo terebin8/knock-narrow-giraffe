@@ -114,3 +114,24 @@ counts, error rates, session counts, differences, example words, and heuristic
 data-sufficiency labels. Candidates can be filtered and sorted; no history is
 uploaded. Pattern selection, targeted practice, and validation on independent
 real history remain future work.
+
+## Pattern-targeted word generation
+
+The practice package exposes a pure generator that accepts selected structured
+patterns, a language word list, and the included keys from a guided lesson.
+`unlockedCodePoints` obtains the latter from `LessonKeys`; callers must use the
+current guided lesson's keys, not all keys on the keyboard. Dictionary entries
+containing locked characters or whitespace are excluded. The generator does
+not synthesize words or silently broaden the alphabet.
+
+The caller supplies the word count, minimum fraction of words that must match a
+selected pattern, and random source. When there are enough word slots, the
+generator includes each matchable pattern, increasing the target fraction if
+needed, and uses nonmatching words for the remainder. Words may repeat,
+particularly when the candidate pool is small; when there are no nonmatching
+words, every word is a target. Results identify
+matching patterns and code-point positions, as well as unavailable or
+unrepresented patterns. If no eligible or matching dictionary words exist, it
+returns an explicit unavailable result rather than an unrelated lesson.
+This is a generation API only: a selection interface, separate typing mode,
+and training-result collection are not yet implemented.
