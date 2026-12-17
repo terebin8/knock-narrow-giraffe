@@ -75,7 +75,7 @@ function computeEntrypoints({ entrypoints }, { publicPath, namedChunkGroups }) {
     const files = entrypoint.getFiles();
     result[name] = {
       assets: groupBy(
-        files.map((file) => join(publicPath, file)),
+        files.map((file) => normalize(join(publicPath, file))),
         extKey,
       ),
     };
@@ -83,7 +83,7 @@ function computeEntrypoints({ entrypoints }, { publicPath, namedChunkGroups }) {
     const { childAssets } = namedChunkGroups[name];
     for (const [property, assets] of Object.entries(childAssets)) {
       result[name][property] = groupBy(
-        assets.map((file) => join(publicPath, file)),
+        assets.map((file) => normalize(join(publicPath, file))),
         extKey,
       );
     }
@@ -98,8 +98,8 @@ function computeAssets({ publicPath, assets, assetsByChunkName }) {
   for (const [name, files] of Object.entries(assetsByChunkName)) {
     for (const file of files) {
       result.push({
-        name: join(publicPath, name + extname(file)),
-        file: join(publicPath, file),
+        name: normalize(join(publicPath, name + extname(file))),
+        file: normalize(join(publicPath, file)),
       });
     }
   }
@@ -107,8 +107,8 @@ function computeAssets({ publicPath, assets, assetsByChunkName }) {
   for (const { name, info: { sourceFilename: file = null } = null } of assets) {
     if (file != null) {
       result.push({
-        name: join(publicPath, basename(file)),
-        file: join(publicPath, name),
+        name: normalize(join(publicPath, basename(file))),
+        file: normalize(join(publicPath, name)),
       });
     }
   }
@@ -130,6 +130,10 @@ function computeAssets({ publicPath, assets, assetsByChunkName }) {
 
 function extKey(file) {
   return extname(file).substring(1);
+}
+
+function normalize(path) {
+  return path.replace(/\\/g, "/");
 }
 
 function groupBy(list, keyOf) {

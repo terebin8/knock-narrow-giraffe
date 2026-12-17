@@ -98,6 +98,10 @@ const rule_less = (emit) => ({
   ],
 });
 
+const isAssetPath = (resource) => {
+  return resource != null && /[\\/]assets[\\/]/.test(resource);
+};
+
 export default [
   {
     name: "server",
@@ -121,7 +125,7 @@ export default [
         rule_js(),
         rule_less(false),
         {
-          test: /\/assets\//,
+          test: isAssetPath,
           use: "null-loader",
         },
         {
@@ -178,7 +182,7 @@ export default [
         rule_js(),
         rule_less(true),
         {
-          test: /\/assets\//,
+          test: isAssetPath,
           type: "asset/resource",
         },
       ],
