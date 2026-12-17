@@ -90,22 +90,14 @@ export function AccountSection({
       >
         {isPremiumUser(publicUser) ? (
           <FormattedMessage
-            id="account.premiumAccount.description"
-            defaultMessage="<p>Thank you for purchasing a premium account! Now you can enjoy additional features and an ad-free experience.</p>"
+            id="account.premiumAccount.thankYou"
+            defaultMessage="<p>Thank you for supporting keybr.com with a premium account!</p>"
           />
         ) : (
           <>
             <FormattedMessage
-              id="account.freeAccount.description"
-              defaultMessage={
-                "<p>Buy a <strong>premium account</strong> to unlock additional features and enjoy an ad-free experience. Here is the list of premium account benefits:</p>" +
-                "<ul>" +
-                "<li><strong>No ads.</strong> Ads may be distracting and impede your learning progress. This is a good way to get rid of them.</li>" +
-                "<li><strong>No trackers.</strong> Trackers inevitably come with ads. Remove all trackers for complete online privacy.</li>" +
-                "<li><strong>Ultra-fast responsiveness.</strong> Ads take quite some time to load. Getting rid of them means faster loading times for all pages.</li>" +
-                "</ul>" +
-                "<p>It is a single time payment that provides lifetime access. It is NOT a recurring subscription.</p>"
-              }
+              id="account.premiumAccount.support"
+              defaultMessage="<p>Support keybr.com with a one-time premium account purchase. It is not a recurring subscription.</p>"
             />
 
             <AccountPricePreview />
