@@ -106,5 +106,11 @@ The `insufficient`/`exploratory` label is a sample-size heuristic, **not** a
 confidence interval or significance test. Discovery checks many overlapping,
 correlated patterns and uses the same data to find and rank them, so even
 exploratory candidates can be false positives. They should not be presented as
-established without independent validation. No UI, selected-pattern practice,
-or real-history assessment is included in this increment.
+established without independent validation.
+
+The diagnostics screen links to a local pattern browser for the current
+account, language, and keyboard layout. It displays the matching and comparison
+counts, error rates, session counts, differences, example words, and heuristic
+data-sufficiency labels. Candidates can be filtered and sorted; no history is
+uploaded. Pattern selection, targeted practice, and validation on independent
+real history remain future work.

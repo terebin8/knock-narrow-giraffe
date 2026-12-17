@@ -95,6 +95,10 @@ test("opens diagnostics from practice and returns to practice", async () => {
   r.unmount();
 
   const screen = renderScreen();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Browse error patterns" }),
+  );
+  strictEqual(screen.getView(), "patterns");
   fireEvent.click(screen.getByRole("button", { name: "Back to practice" }));
   strictEqual(screen.getView(), "practice");
   screen.unmount();

@@ -55,6 +55,13 @@ export function DiagnosticsScreen() {
       />
       <Button
         label={formatMessage({
+          id: "patterns.open",
+          defaultMessage: "Browse error patterns",
+        })}
+        onClick={() => setView("patterns")}
+      />
+      <Button
+        label={formatMessage({
           id: "diagnostics.back",
           defaultMessage: "Back to practice",
         })}
